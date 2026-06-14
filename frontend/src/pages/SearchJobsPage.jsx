@@ -1,0 +1,280 @@
+import { useState, useEffect, useCallback } from 'react';
+import Navbar from '../components/layout/Navbar.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import api from '../services/api.js';
+import styles from './SearchJobsPage.module.css';
+
+const COLONIAS = ['Todas las colonias','Centro','San Francisco','El Alto','La Cumbre','El Mirador'];
+const URGENCIAS = [
+  { val: '', label: 'Cualquier fecha' },
+  { val: 'urgente', label: 'Urgente (Hoy o mañana) ⚡' },
+  { val: 'esta_semana', label: 'Esta semana' },
+  { val: 'programada', label: 'Fecha programada' },
+];
+
+function JobCard({ job, onApply }) {
+  const urgencyColor = { urgente: 'badge-danger', esta_semana: 'badge-warning', programada: 'badge-primary' };
+  return (
+    <div className={styles.jobCard}>
+      {job.imagenes?.[0] && (
+        <img src={job.imagenes[0]} alt={job.titulo} className={styles.jobImg} />
+      )}
+      <div className={styles.jobBody}>
+        <div className={styles.jobTopRow}>
+          {job.urgencia && (
+            <span className={`badge ${urgencyColor[job.urgencia] || 'badge-gray'}`}>
+              {job.urgencia === 'urgente' ? '⚡ Urgente' : job.urgencia === 'esta_semana' ? 'Esta semana' : 'Programado'}
+            </span>
+          )}
+          <span className="badge badge-primary">{job.categoria}</span>
+          {job.cliente_verificado && <span className="badge badge-success">✓ Cliente verificado</span>}
+        </div>
+        <h3 className={styles.jobTitle}>{job.titulo}</h3>
+        <p className={styles.jobDesc}>{job.descripcion}</p>
+        <div className={styles.jobMeta}>
+          {job.colonia && <span>📍 {job.colonia}</span>}
+          {job.fecha_deseada && <span>📅 {new Date(job.fecha_deseada).toLocaleDateString('es-MX',{day:'numeric',month:'long'})}</span>}
+          <span className={styles.jobAge}>Publicado hace {timeSince(job.created_at)}</span>
+        </div>
+      </div>
+      <div className={styles.jobRight}>
+        <div className={styles.jobBudget}>
+          <span className={styles.budgetLabel}>Presupuesto estimado</span>
+          <span className={styles.budgetVal}>
+            {job.presupuesto_min && job.presupuesto_max
+              ? `$${job.presupuesto_min.toLocaleString()} – $${job.presupuesto_max.toLocaleString()}`
+              : job.nivel_precio === 'economico' ? 'Hasta $500'
+              : job.nivel_precio === 'moderado'  ? '$500 – $1,500'
+              : 'Abierto a ofertas'}
+          </span>
+          <span className={styles.budgetSub}>Pago por el trabajo completo</span>
+        </div>
+        <div className={styles.jobActions}>
+          <button className="btn btn-outline btn-sm">👁️ Ver detalle</button>
+          <button className="btn btn-primary btn-sm" onClick={() => onApply(job)}>
+            📨 Postularme
+          </button>
+          <button className="btn btn-ghost btn-sm">🔖 Guardar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function timeSince(date) {
+  const s = Math.floor((Date.now() - new Date(date)) / 1000);
+  if (s < 3600)  return `${Math.floor(s/60)} min`;
+  if (s < 86400) return `${Math.floor(s/3600)} h`;
+  return `${Math.floor(s/86400)} días`;
+}
+
+function ApplyModal({ job, onClose, onSubmit }) {
+  const [precio, setPrecio]   = useState('');
+  const [tiempo, setTiempo]   = useState('');
+  const [mensaje, setMensaje] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    setLoading(true);
+    await onSubmit(job.id, { precio, tiempo_est: tiempo, mensaje });
+    setLoading(false);
+    onClose();
+  };
+
+  return (
+    <div className={styles.modalOverlay} onClick={onClose}>
+      <div className={styles.modal} onClick={e => e.stopPropagation()}>
+        <h3>Enviar propuesta</h3>
+        <p className={styles.modalJob}>{job.titulo}</p>
+        <div className={styles.modalFields}>
+          <div className="form-group">
+            <label className="form-label">Precio propuesto (MXN)</label>
+            <input className="form-control" type="number" placeholder="Ej. 1200"
+              value={precio} onChange={e => setPrecio(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Tiempo estimado</label>
+            <input className="form-control" placeholder="Ej. 2 días, 3 horas"
+              value={tiempo} onChange={e => setTiempo(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Mensaje</label>
+            <textarea className="form-control" rows={4}
+              placeholder="Describe tu propuesta, experiencia y por qué eres el indicado..."
+              value={mensaje} onChange={e => setMensaje(e.target.value)} />
+          </div>
+        </div>
+        <div className={styles.modalBtns}>
+          <button className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+          <button className="btn btn-primary" onClick={submit} disabled={loading || !precio || !mensaje}>
+            {loading ? 'Enviando...' : 'Enviar propuesta'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function SearchJobsPage() {
+  const { token } = useAuth();
+  const [jobs, setJobs]         = useState([]);
+  const [total, setTotal]       = useState(0);
+  const [loading, setLoading]   = useState(false);
+  const [categoria, setCategoria] = useState('');
+  const [colonia, setColonia]   = useState('');
+  const [urgencia, setUrgencia] = useState('');
+  const [precioMin, setPrecioMin] = useState(200);
+  const [precioMax, setPrecioMax] = useState(5000);
+  const [orden, setOrden]       = useState('reciente');
+  const [applyJob, setApplyJob] = useState(null);
+
+  const fetchJobs = useCallback(async () => {
+    setLoading(true);
+    try {
+      const p = new URLSearchParams();
+      if (categoria) p.set('categoria', categoria);
+      if (colonia && colonia !== 'Todas las colonias') p.set('colonia', colonia);
+      if (urgencia)  p.set('urgencia', urgencia);
+      p.set('precio_min', precioMin);
+      p.set('precio_max', precioMax);
+      const data = await api.get(`/jobs?${p}`);
+      setJobs(data.jobs); setTotal(data.total);
+    } catch { setJobs([]); }
+    finally  { setLoading(false); }
+  }, [categoria, colonia, urgencia, precioMin, precioMax]);
+
+  useEffect(() => { fetchJobs(); }, [fetchJobs]);
+
+  const handleApply = async (jobId, body) => {
+    try {
+      await api.post(`/jobs/${jobId}/apply`, body, token);
+      alert('¡Propuesta enviada con éxito!');
+    } catch (err) { alert(err.message); }
+  };
+
+  return (
+    <div className={styles.page}>
+      <Navbar />
+      <div className={styles.layout}>
+
+        {/* Filtros */}
+        <aside className={styles.filters}>
+          <div className={styles.filtersHeader}>
+            <h2>Filtros de solicitudes</h2>
+            <button className={styles.clearBtn}
+              onClick={() => { setCategoria(''); setColonia(''); setUrgencia(''); setPrecioMin(200); setPrecioMax(5000); }}>
+              Limpiar
+            </button>
+          </div>
+
+          <div className={styles.filterGroup}>
+            <label className={styles.filterLabel}>Categoría de oficio</label>
+            <select className="form-control" value={categoria} onChange={e => setCategoria(e.target.value)}>
+              <option value="">Selecciona tu oficio</option>
+              {['Albañilería','Plomería','Electricidad','Loseta','Pintura','Carpintería'].map(c => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className={styles.filterGroup}>
+            <label className={styles.filterLabel}>Ubicación / Zona</label>
+            <select className="form-control" value={colonia} onChange={e => setColonia(e.target.value)}>
+              {COLONIAS.map(c => <option key={c}>{c}</option>)}
+            </select>
+            <div className={styles.tagRow}>
+              {['Centro','San Francisco','El Alto','La Cumbre','El Mirador'].map(b => (
+                <button key={b} className={`${styles.tag} ${colonia===b?styles.tagActive:''}`}
+                  onClick={() => setColonia(b===colonia?'':b)}>{b}</button>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.filterGroup}>
+            <label className={styles.filterLabel}>Rango de presupuesto</label>
+            <div className={styles.rangeRow}>
+              <div className={styles.rangeInput}>
+                <span>$</span>
+                <input type="number" className="form-control" value={precioMin}
+                  onChange={e => setPrecioMin(+e.target.value)} min={0} />
+              </div>
+              <span>–</span>
+              <div className={styles.rangeInput}>
+                <span>$</span>
+                <input type="number" className="form-control" value={precioMax}
+                  onChange={e => setPrecioMax(+e.target.value)} min={0} />
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.filterGroup}>
+            <label className={styles.filterLabel}>Fecha de requerimiento</label>
+            <select className="form-control" value={urgencia} onChange={e => setUrgencia(e.target.value)}>
+              {URGENCIAS.map(u => <option key={u.val} value={u.val}>{u.label}</option>)}
+            </select>
+          </div>
+
+          <div className={styles.filterGroup}>
+            <label className={styles.filterLabel}>Urgencia</label>
+            {['urgente','esta_semana','programada'].map(u => (
+              <label key={u} className={styles.checkLabel}>
+                <input type="checkbox" checked={urgencia===u}
+                  onChange={() => setUrgencia(urgencia===u?'':u)} />
+                {u === 'urgente' ? '⚡ Urgente (Hoy o mañana)'
+                  : u === 'esta_semana' ? '📅 Esta semana'
+                  : '🗓️ Este mes'}
+              </label>
+            ))}
+          </div>
+
+          <button className="btn btn-primary btn-full" onClick={fetchJobs}>Aplicar filtros</button>
+          <button className="btn btn-ghost btn-full btn-sm">🔖 Guardar búsqueda</button>
+        </aside>
+
+        {/* Resultados */}
+        <main className={styles.results}>
+          <div className={styles.resultsHeader}>
+            <div>
+              <h1 className={styles.resultsTitle}>
+                Encuentra trabajos disponibles en Tlapa de Comonfort
+              </h1>
+              <p className={styles.resultsCount}>
+                {loading ? 'Buscando...' : `Hay ${total} solicitudes activas`}
+              </p>
+            </div>
+            <select className="form-control" value={orden} onChange={e => setOrden(e.target.value)}
+              style={{width:'180px'}}>
+              <option value="reciente">Más recientes</option>
+              <option value="precio_asc">Menor presupuesto</option>
+              <option value="precio_desc">Mayor presupuesto</option>
+            </select>
+          </div>
+
+          {loading && <div className="spinner" />}
+
+          <div className={styles.jobsList}>
+            {jobs.map(j => (
+              <JobCard key={j.id} job={j} onApply={setApplyJob} />
+            ))}
+          </div>
+
+          {!loading && jobs.length === 0 && (
+            <div className={styles.empty}>
+              <p>🔍 No hay solicitudes con esos filtros.</p>
+              <p>Prueba ajustando los filtros o cambia de categoría.</p>
+            </div>
+          )}
+
+          <div className={styles.tipBar}>
+            💡 <strong>Consejo:</strong> Postúlate solo a los trabajos que puedes realizar y responde rápido para tener más oportunidades.
+            <button className={styles.tipBtn}>Ver mis postulaciones →</button>
+          </div>
+        </main>
+      </div>
+
+      {applyJob && (
+        <ApplyModal job={applyJob} onClose={() => setApplyJob(null)} onSubmit={handleApply} />
+      )}
+    </div>
+  );
+}
