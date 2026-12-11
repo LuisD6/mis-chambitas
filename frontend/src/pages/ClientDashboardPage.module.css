@@ -1,6 +1,18 @@
 .page { min-height: 100vh; background: var(--color-gray-50); }
 .layout { display: flex; }
 
+/* Toast de confirmación */
+.toast {
+  position: fixed; top: calc(var(--navbar-height) + var(--space-3)); left: 50%;
+  transform: translateX(-50%); z-index: 1100;
+  background: var(--color-success); color: #fff;
+  padding: var(--space-3) var(--space-5); border-radius: var(--border-radius-full);
+  font-size: var(--font-size-sm); font-weight: 600; box-shadow: var(--shadow-lg);
+}
+
+/* Lista de acciones de cuenta */
+.configList { display: flex; flex-direction: column; gap: var(--space-3); max-width: 360px; }
+
 .sidebar {
   width: var(--sidebar-width);
   min-width: var(--sidebar-width);
@@ -115,16 +127,21 @@
 /* Postulaciones */
 .postulJob { font-size: var(--font-size-sm); font-weight: 600; margin-bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-2); }
 .postulList { display: flex; flex-direction: column; gap: var(--space-3); }
-.postulItem { display: flex; align-items: center; gap: var(--space-3); }
-.postulAvatar { display: flex; align-items: center; justify-content: center; background: var(--color-primary-light); color: #fff; font-weight: 700; border-radius: 50%; flex-shrink: 0; }
-.postulInfo { flex: 1; font-size: var(--font-size-xs); display: flex; flex-direction: column; gap: 1px; }
+/* Cada postulante: avatar + info en una fila y los botones en fila completa debajo
+   (robusto en cualquier ancho de contenedor, no solo en móvil). */
+.postulItem { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border-color); border-radius: var(--border-radius-lg); }
+.postulAvatar { display: flex; align-items: center; justify-content: center; background: var(--color-primary-light); color: #fff; font-weight: 700; border-radius: 50%; flex-shrink: 0; overflow: hidden; }
+.postulInfo { flex: 1; min-width: 0; font-size: var(--font-size-xs); display: flex; flex-direction: column; gap: 1px; }
 .postulInfo strong { font-size: var(--font-size-sm); }
-.postulActions { display: flex; gap: var(--space-2); }
+.postulActions { flex-basis: 100%; display: flex; gap: var(--space-2); }
+.postulActions > * { flex: 1; }
 
 /* Favoritos */
 .favItem { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--border-color); }
 .favItem:last-child { border-bottom: none; }
-.favAvatar { display: flex; align-items: center; justify-content: center; background: var(--color-primary-light); color: #fff; font-weight: 700; border-radius: 50%; flex-shrink: 0; }
+.favAvatar { display: flex; align-items: center; justify-content: center; background: var(--color-primary-light); color: #fff; font-weight: 700; border-radius: 50%; flex-shrink: 0; overflow: hidden; }
+.favRemove { font-size: 1rem; line-height: 1; flex-shrink: 0; transition: transform 0.12s; }
+.favRemove:hover { transform: scale(1.2); }
 .favInfo { flex: 1; font-size: var(--font-size-xs); display: flex; flex-direction: column; gap: 1px; }
 .favInfo strong { font-size: var(--font-size-sm); }
 
@@ -160,4 +177,49 @@
   .mainGrid   { grid-template-columns: 1fr; }
   .bottomGrid { grid-template-columns: 1fr; }
   .statsGrid  { grid-template-columns: repeat(2,1fr); }
+}
+@media (max-width: 768px) {
+  /* El sidebar pasa a una barra de pestañas horizontal arriba */
+  .layout { flex-direction: column; }
+  .sidebar {
+    width: 100%; min-width: 0;
+    position: static; height: auto;
+    border-right: none; border-bottom: 1px solid var(--border-color);
+    padding: 0;
+  }
+  .sidebarMenu {
+    display: flex; flex-direction: row; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; gap: var(--space-1);
+    padding: var(--space-2);
+  }
+  .menuItem { width: auto; white-space: nowrap; padding: var(--space-2) var(--space-3); border-radius: var(--border-radius); }
+  .menuItemActive { border-right: none !important; border-bottom: 3px solid var(--color-primary); border-radius: var(--border-radius) var(--border-radius) 0 0; }
+  .helpCard { display: none; }
+  .main { padding: var(--space-4); }
+  .greeting { font-size: var(--font-size-xl); }
+  .statsGrid { grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+  .headerActions { width: 100%; flex-wrap: wrap; }
+
+  /* Las filas de listas se apilan para no apretar el texto ni cortar botones */
+  .postulItem {
+    flex-wrap: wrap;
+    padding: var(--space-3);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-lg);
+  }
+  .postulInfo { flex: 1 1 60%; min-width: 0; }
+  .postulActions { width: 100%; flex-wrap: wrap; }
+  .postulActions > * { flex: 1; }
+
+  .solicItem { flex-direction: column; align-items: stretch; }
+  .solicRight { justify-content: space-between; }
+  .solicRight :global(.btn) { flex: 1; }
+
+  .resenaItem { flex-wrap: wrap; }
+  .resenaItem :global(.btn) { width: 100%; }
+
+  .favItem :global(.btn) { flex-shrink: 0; }
+}
+@media (max-width: 420px) {
+  .statsGrid { grid-template-columns: 1fr; }
 }

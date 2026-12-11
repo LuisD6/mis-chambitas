@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
+import ReportModal from '../components/ReportModal.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
+import { waLink, telLink } from '../services/helpers.js';
 import styles from './WorkerProfilePage.module.css';
 
 function Stars({ value = 0, size = 'md' }) {
@@ -18,9 +21,14 @@ function Stars({ value = 0, size = 'md' }) {
 
 export default function WorkerProfilePage() {
   const { id } = useParams();
+  const { user, token } = useAuth();
   const [worker, setWorker] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]   = useState('');
+  const [isFav, setIsFav]   = useState(false);
+  const [showReport, setShowReport] = useState(false);
+
+  const esCliente = user?.rol === 'cliente';
 
   useEffect(() => {
     api.get(`/workers/${id}`)
@@ -29,12 +37,28 @@ export default function WorkerProfilePage() {
       .finally(() => setLoading(false));
   }, [id]);
 
+  useEffect(() => {
+    if (!esCliente) return;
+    api.get('/favorites/ids', token)
+      .then(ids => setIsFav(ids.includes(id)))
+      .catch(() => {});
+  }, [esCliente, token, id]);
+
+  const toggleFav = async () => {
+    const prev = isFav;
+    setIsFav(!prev);
+    try {
+      if (prev) await api.delete(`/favorites/${id}`, token);
+      else await api.post('/favorites', { worker_id: id }, token);
+    } catch { setIsFav(prev); }
+  };
+
   if (loading) return <><Navbar /><div className="spinner" /></>;
   if (error)   return <><Navbar /><p style={{padding:'2rem',color:'red'}}>{error}</p></>;
   if (!worker) return null;
 
   const {
-    nombre, avatar_url, categoria, nivel_verificacion,
+    nombre, avatar_url, categoria, nivel_verificacion, telefono,
     municipio, colonia, disponible, calificacion_promedio,
     total_resenas, anios_experiencia, trabajos_completados,
     descripcion, especialidades, precio_visita, precio_hora,
@@ -42,6 +66,8 @@ export default function WorkerProfilePage() {
   } = worker;
 
   const verificado = nivel_verificacion === 'verificado';
+  const wa = waLink(telefono, `Hola ${nombre}, te contacto desde Mis Chambitas. Me interesa tu servicio de ${categoria}.`);
+  const tel = telLink(telefono);
 
   return (
     <div className={styles.page}>
@@ -49,7 +75,13 @@ export default function WorkerProfilePage() {
       <div className={styles.topBar}>
         <div className="container" style={{display:'flex',gap:'var(--space-4)'}}>
           <button className={styles.backBtn} onClick={() => history.back()}>← Buscar</button>
-          <button className={styles.shareBtn}>Compartir</button>
+          <button className={styles.shareBtn} onClick={async () => {
+            const url = window.location.href;
+            try {
+              if (navigator.share) await navigator.share({ title: `${nombre} — Mis Chambitas`, url });
+              else { await navigator.clipboard.writeText(url); alert('Enlace copiado al portapapeles'); }
+            } catch { /* el usuario canceló */ }
+          }}>Compartir</button>
         </div>
       </div>
 
@@ -99,7 +131,6 @@ export default function WorkerProfilePage() {
               <section className={styles.section}>
                 <div className={styles.sectionHeader}>
                   <h2 className={styles.sectionTitle}>Galería de Evidencias</h2>
-                  <a href="#" className={styles.seeAll}>Ver todas las fotos</a>
                 </div>
                 <div className={styles.gallery}>
                   {evidencias.slice(0, 5).map(ev => (
@@ -172,7 +203,6 @@ export default function WorkerProfilePage() {
                 <Stars value={calificacion_promedio} />
                 <span className={styles.ratingNum}>{Number(calificacion_promedio||0).toFixed(1)}</span>
                 <span>({total_resenas} opiniones)</span>
-                <a href="#" className={styles.seeAll}>Ver todas las opiniones</a>
               </div>
               <div className={styles.reviewsGrid}>
                 {resenas.map((r, i) => (
@@ -228,39 +258,73 @@ export default function WorkerProfilePage() {
           {/* Sidebar contacto */}
           <aside className={styles.sidebar}>
             <div className={styles.contactCard}>
-              <button className={`btn btn-primary btn-full btn-lg ${styles.contactBtn}`}>
-                💬 Contactar por WhatsApp
-              </button>
-              <button className={`btn btn-outline btn-full ${styles.contactBtn}`}>
-                📞 Llamar ahora
-              </button>
+              {wa ? (
+                <a href={wa} target="_blank" rel="noreferrer" className={`btn btn-primary btn-full btn-lg ${styles.contactBtn}`}>
+                  💬 Contactar por WhatsApp
+                </a>
+              ) : (
+                <button className={`btn btn-primary btn-full btn-lg ${styles.contactBtn}`} disabled title="Sin teléfono registrado">
+                  💬 Contactar por WhatsApp
+                </button>
+              )}
+              {tel && (
+                <a href={tel} className={`btn btn-outline btn-full ${styles.contactBtn}`}>
+                  📞 Llamar ahora
+                </a>
+              )}
+              {esCliente && (
+                <button className={`btn btn-ghost btn-full ${styles.contactBtn}`} onClick={toggleFav}>
+                  {isFav ? '❤️ Quitar de favoritos' : '🤍 Guardar en favoritos'}
+                </button>
+              )}
+              {user && user.id !== id && ['cliente', 'trabajador'].includes(user.rol) && (
+                <button className={`btn btn-ghost btn-full ${styles.contactBtn}`} style={{ color: 'var(--color-danger)' }} onClick={() => setShowReport(true)}>
+                  🚩 Reportar usuario
+                </button>
+              )}
               {disponible && (
-                <p className={styles.onlineStatus}>🟢 Última conexión: Hoy</p>
+                <p className={styles.onlineStatus}>🟢 Disponible para trabajar</p>
               )}
             </div>
 
-            {/* Formulario rápido */}
+            {/* CTA: publicar chamba */}
             <div className={styles.quickForm}>
               <h3>¿Tienes un trabajo en mente?</h3>
-              <p>Déjame tus datos y cuéntame qué necesitas.</p>
-              <div className="form-group">
-                <input className="form-control" placeholder="Tu nombre" />
-              </div>
-              <div className="form-group">
-                <input className="form-control" placeholder="Tu número de teléfono" />
-              </div>
-              <div className="form-group">
-                <textarea className="form-control" rows={3}
-                  placeholder="Cuéntame brevemente qué necesitas..." />
-              </div>
+              <p>Publica tu chamba y recibe propuestas de {nombre?.split(' ')[0]} y otros profesionales de {categoria}.</p>
               <Link to="/cliente/publicar" className="btn btn-primary btn-full">
-                Enviar solicitud
+                Publicar una chamba
               </Link>
-              <p className={styles.privacyNote}>🔒 Tu información está segura y solo será compartida con {nombre}.</p>
+              <p className={styles.privacyNote}>🔒 Solo compartes tus datos cuando aceptas a un trabajador.</p>
             </div>
           </aside>
         </div>
       </div>
+
+      {/* Barra de contacto fija (solo móvil) */}
+      <div className={styles.mobileContactBar}>
+        {wa ? (
+          <a href={wa} target="_blank" rel="noreferrer" className="btn btn-primary" style={{ flex: 1 }}>
+            💬 WhatsApp
+          </a>
+        ) : (
+          <button className="btn btn-primary" style={{ flex: 1 }} disabled>💬 WhatsApp</button>
+        )}
+        {tel && <a href={tel} className="btn btn-outline" aria-label="Llamar">📞</a>}
+        {esCliente && (
+          <button className="btn btn-outline" aria-label="Favorito" onClick={toggleFav}>
+            {isFav ? '❤️' : '🤍'}
+          </button>
+        )}
+      </div>
+      {showReport && (
+        <ReportModal
+          reportadoId={id}
+          reportadoNombre={nombre}
+          token={token}
+          onClose={() => setShowReport(false)}
+          onSuccess={(msg) => alert(msg)}
+        />
+      )}
     </div>
   );
 }

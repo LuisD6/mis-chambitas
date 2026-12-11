@@ -9,6 +9,7 @@ export default function RegisterPage() {
   const rolDefault  = params.get('rol') || 'cliente';
   const [nombre, setNombre]     = useState('');
   const [email, setEmail]       = useState('');
+  const [telefono, setTelefono] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm]   = useState('');
   const [showPwd, setShowPwd]   = useState(false);
@@ -24,7 +25,7 @@ export default function RegisterPage() {
     if (password.length < 8)  { setError('La contraseña debe tener al menos 8 caracteres'); return; }
     setLoading(true);
     try {
-      const data = await api.post('/auth/registro', { nombre, email, password, rol: rolDefault });
+      const data = await api.post('/auth/registro', { nombre, email, password, rol: rolDefault, telefono });
       login(data.token, data.user);
       if (data.user.rol === 'cliente')    navigate('/cliente/dashboard');
       else navigate('/trabajador/perfil');
@@ -75,6 +76,16 @@ export default function RegisterPage() {
           </div>
 
           <div className="form-group">
+            <label className="form-label">Teléfono (WhatsApp)</label>
+            <div className={styles.inputWrap}>
+              <span className={styles.inputIcon}>📱</span>
+              <input type="tel" className={`form-control ${styles.inputWithIcon}`}
+                placeholder="10 dígitos, ej. 7571234567"
+                value={telefono} onChange={e => setTelefono(e.target.value)} />
+            </div>
+          </div>
+
+          <div className="form-group">
             <label className="form-label">Contraseña</label>
             <div className={styles.inputWrap}>
               <span className={styles.inputIcon}>🔒</span>
@@ -106,19 +117,11 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <div className={styles.dividerRow}>
-          <hr className={styles.hr}/><span>O continúa con</span><hr className={styles.hr}/>
-        </div>
-        <div className={styles.socialBtns}>
-          <button className={styles.socialBtn}><span>🔵</span> Continuar con Facebook</button>
-          <button className={styles.socialBtn}><span>🔴</span> Continuar con Google</button>
-        </div>
-
         <p className={styles.switchLink}>
           ¿Ya tienes una cuenta? <Link to="/login">Inicia sesión</Link>
         </p>
         <p className={styles.terms}>
-          Al crear una cuenta, aceptas nuestros <a href="#">Términos y Condiciones</a>
+          Al crear una cuenta, aceptas nuestros Términos y Condiciones
         </p>
       </div>
     </div>

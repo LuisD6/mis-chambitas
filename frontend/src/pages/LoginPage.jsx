@@ -20,8 +20,9 @@ export default function LoginPage() {
     try {
       const data = await api.post('/auth/login', { email, password });
       login(data.token, data.user);
-      if (data.user.rol === 'cliente')    navigate('/cliente/dashboard');
+      if (data.user.rol === 'cliente')         navigate('/cliente/dashboard');
       else if (data.user.rol === 'trabajador') navigate('/trabajador/perfil');
+      else if (data.user.rol === 'admin')      navigate('/admin');
       else navigate('/');
     } catch (err) {
       setError(err.message);
@@ -79,7 +80,7 @@ export default function LoginPage() {
             <label className={styles.checkLabel}>
               <input type="checkbox" /> Recordarme
             </label>
-            <a href="#" className={styles.forgotLink}>¿Olvidaste tu contraseña?</a>
+            <Link to="/recuperar" className={styles.forgotLink}>¿Olvidaste tu contraseña?</Link>
           </div>
 
           {error && <p className="error-msg">{error}</p>}
@@ -89,24 +90,11 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className={styles.dividerRow}>
-          <hr className={styles.hr}/><span>O continúa con</span><hr className={styles.hr}/>
-        </div>
-
-        <div className={styles.socialBtns}>
-          <button className={styles.socialBtn}>
-            <span>🔵</span> Continuar con Facebook
-          </button>
-          <button className={styles.socialBtn}>
-            <span>🔴</span> Continuar con Google
-          </button>
-        </div>
-
         <p className={styles.switchLink}>
           ¿Aún no tienes una cuenta? <Link to="/registro/rol">Crear cuenta</Link>
         </p>
         <p className={styles.terms}>
-          Al iniciar sesión, aceptas nuestros <a href="#">Términos y Condiciones</a>
+          Al iniciar sesión, aceptas nuestros Términos y Condiciones
         </p>
       </div>
     </div>

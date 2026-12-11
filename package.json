@@ -1,6 +1,9 @@
 {
   "name": "mis-chambitas",
   "version": "1.0.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "install-all": "npm install --prefix backend && npm install --include=dev --prefix frontend",
     "build-frontend": "npm run build --prefix frontend",

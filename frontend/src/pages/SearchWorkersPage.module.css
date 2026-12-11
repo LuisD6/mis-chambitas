@@ -95,7 +95,8 @@
 .toggleOn .toggleThumb { transform: translateX(20px); }
 
 /* Results */
-.results { display: flex; flex-direction: column; gap: var(--space-4); }
+.results { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.loadMore { align-self: center; margin-top: var(--space-2); min-width: 220px; }
 .resultsHeader {
   display: flex; justify-content: space-between; align-items: flex-start;
   flex-wrap: wrap; gap: var(--space-4);
@@ -111,7 +112,71 @@
 }
 .empty p { font-size: var(--font-size-base); margin-bottom: var(--space-2); }
 
+/* Elementos exclusivos de la hoja móvil (ocultos en escritorio) */
+.mobileFilterBtn { display: none; }
+.sheetHeader { display: none; }
+.sheetBackdrop { display: none; }
+
 @media (max-width: 768px) {
-  .layout { grid-template-columns: 1fr; }
-  .filters { position: static; }
+  .layout { grid-template-columns: 1fr; padding: var(--space-4); }
+
+  /* Botón que abre los filtros */
+  .mobileFilterBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    align-self: flex-start;
+    background: #fff;
+    border: 1.5px solid var(--color-primary);
+    color: var(--color-primary);
+    font-weight: 700;
+    font-size: var(--font-size-sm);
+    padding: 0.5rem var(--space-4);
+    border-radius: var(--border-radius-full);
+    margin-bottom: var(--space-4);
+    min-height: 40px;
+  }
+
+  /* Fondo oscuro */
+  .sheetBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 300;
+  }
+
+  /* La barra de filtros se vuelve una hoja deslizante desde abajo */
+  .filters {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    max-height: 85vh;
+    margin: 0;
+    border-radius: var(--border-radius-xl) var(--border-radius-xl) 0 0;
+    overflow-y: auto;
+    z-index: 310;
+    transform: translateY(110%);
+    transition: transform 0.28s ease;
+    padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+  }
+  .filtersOpen { transform: translateY(0); }
+
+  /* Cabecera de la hoja con botón de cerrar */
+  .sheetHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    background: #fff;
+    padding-bottom: var(--space-3);
+    margin-bottom: var(--space-4);
+    border-bottom: 1px solid var(--border-color);
+  }
+  .sheetHeader h2 { font-size: var(--font-size-lg); font-weight: 800; }
+  .sheetClose { font-size: 1.4rem; line-height: 1; color: var(--text-secondary); padding: var(--space-1) var(--space-2); }
+  .filtersHeader h2 { display: none; } /* evita el título duplicado; deja "Limpiar filtros" */
 }

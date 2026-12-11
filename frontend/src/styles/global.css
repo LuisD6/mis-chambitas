@@ -283,4 +283,17 @@ input, textarea, select {
   .container { padding: 0 var(--space-4); }
   .sidebar { display: none; }
   .main-content { padding: var(--space-4); }
+
+  /* Deja espacio para la barra de navegación inferior fija y safe areas (Dynamic Island / bordes). */
+  body {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Áreas de toque cómodas: botones e inputs con altura mínima accesible. */
+  .btn { min-height: 42px; }
+  .btn-sm { min-height: 38px; }
+  .form-control { min-height: 44px; font-size: 16px; } /* 16px evita el zoom de iOS */
 }

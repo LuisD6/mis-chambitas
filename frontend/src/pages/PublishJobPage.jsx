@@ -1,28 +1,39 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
+import { COLONIAS, CATEGORIAS } from '../services/helpers.js';
 import styles from './PublishJobPage.module.css';
-
-const CATEGORIAS = ['Albañilería','Plomería','Electricidad','Loseta','Pintura','Carpintería','Herrería','Impermeabilización'];
-const COLONIAS   = ['Centro','San Francisco','El Alto','La Cumbre','El Mirador','San Marcos','El Paraíso'];
 
 export default function PublishJobPage() {
   const { token } = useAuth();
   const navigate  = useNavigate();
+  const location  = useLocation();
+  const draft     = location.state?.draft || null;
 
-  const [titulo, setTitulo]         = useState('');
-  const [categoria, setCategoria]   = useState('');
-  const [descripcion, setDescripcion] = useState('');
-  const [colonia, setColonia]       = useState('');
+  const [categorias, setCategorias] = useState(CATEGORIAS);
+  const [titulo, setTitulo]         = useState(draft?.titulo || '');
+  const [categoria, setCategoria]   = useState(draft?.categoria || '');
+  const [descripcion, setDescripcion] = useState(draft?.descripcion || '');
+  const [colonia, setColonia]       = useState(draft?.colonia || '');
   const [direccion, setDireccion]   = useState('');
-  const [nivelPrecio, setNivelPrecio] = useState('economico');
-  const [montoEst, setMontoEst]     = useState('');
-  const [urgencia, setUrgencia]     = useState('programada');
+  const [nivelPrecio, setNivelPrecio] = useState(draft?.nivel_precio || 'economico');
+  const [montoEst, setMontoEst]     = useState(draft?.monto_estimado || '');
+  const [urgencia, setUrgencia]     = useState(draft?.urgencia || 'programada');
   const [fecha, setFecha]           = useState('');
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState('');
+
+  useEffect(() => {
+    api.get('/search/categories')
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setCategorias(rows.map((r) => r.nombre));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Resumen rápido
   const resumen = {
@@ -47,7 +58,18 @@ export default function PublishJobPage() {
         moderado:  { min: 500, max: 1500 },
         abierto:   { min: 1500, max: null },
       };
-      const { min, max } = presupuestos[nivelPrecio] || {};
+      let { min, max } = presupuestos[nivelPrecio] || {};
+      const nums = String(montoEst || '').match(/\d+(?:[.,]\d+)?/g);
+      if (nums && nums.length > 0) {
+        const parsed = nums.map((n) => Number(n.replace(',', ''))).filter((n) => Number.isFinite(n) && n >= 0);
+        if (parsed.length === 1) {
+          min = parsed[0];
+          max = parsed[0];
+        } else if (parsed.length >= 2) {
+          min = Math.min(parsed[0], parsed[1]);
+          max = Math.max(parsed[0], parsed[1]);
+        }
+      }
       await api.post('/jobs', {
         titulo, descripcion, categoria,
         colonia, direccion_ref: direccion,
@@ -71,11 +93,19 @@ export default function PublishJobPage() {
         <button className={styles.backBtn} onClick={() => navigate(-1)}>←</button>
         <h1 className={styles.pageTitle}>Publicar nueva chamba</h1>
         <p className={styles.pageSub}>Describe tu problema y recibe propuestas de trabajadores cerca de ti.</p>
-        <button className={styles.draftBtn}>💾 Guardar borrador</button>
       </div>
 
       <div className={styles.content}>
         <div className={styles.formCol}>
+          {draft && (
+            <div style={{
+              background: '#EEF2FF', border: '1px solid #C7D2FE', color: 'var(--color-primary)',
+              padding: 'var(--space-3) var(--space-4)', borderRadius: 'var(--border-radius)',
+              fontSize: 'var(--font-size-sm)', marginBottom: 'var(--space-4)'
+            }}>
+              🤖 <strong>Borrador prellenado por ChambiBot IA.</strong> Revisa y ajusta cualquier campo antes de publicar.
+            </div>
+          )}
 
           {/* Sección 1 */}
           <section className={styles.section}>
@@ -99,7 +129,7 @@ export default function PublishJobPage() {
                   <select className={`form-control ${styles.withIcon}`}
                     value={categoria} onChange={e => setCategoria(e.target.value)}>
                     <option value="">Selecciona el oficio requerido</option>
-                    {CATEGORIAS.map(c => <option key={c}>{c}</option>)}
+                    {categorias.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
               </div>
@@ -120,11 +150,10 @@ export default function PublishJobPage() {
               <span className={styles.charCount}>{descripcion.length}/500</span>
             </div>
             <div className="form-group" style={{marginTop:'var(--space-4)'}}>
-              <label className="form-label">Sube evidencias (fotos del problema o área a trabajar)</label>
+              <label className="form-label">Fotos del problema o área a trabajar</label>
               <div className={styles.uploadArea}>
                 <span className={styles.uploadIcon}>📷</span>
-                <p><strong>Toca para agregar fotos</strong></p>
-                <p className={styles.uploadSub}>Sube hasta 4 fotos • Formatos: JPG, PNG • Máx. 5MB c/u</p>
+                <p className={styles.uploadSub}>La carga de fotos estará disponible pronto. Por ahora describe el trabajo con el mayor detalle posible.</p>
               </div>
             </div>
           </section>

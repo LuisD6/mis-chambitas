@@ -25,11 +25,23 @@ function Stars({ value = 0 }) {
 export default function HomePage() {
   const [query, setQuery]     = useState('');
   const [featured, setFeatured] = useState([]);
+  const [categories, setCategories] = useState(CATEGORIES);
   const navigate = useNavigate();
 
   useEffect(() => {
     api.get('/search/featured')
       .then(setFeatured)
+      .catch(() => {});
+    api.get('/search/categories')
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setCategories(rows.map((c) => ({
+            nombre: c.nombre,
+            icono: c.icono || '🔧',
+            desc: c.descripcion || 'Especialistas locales',
+          })));
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -102,10 +114,10 @@ export default function HomePage() {
         <div className="container">
           <h2 className={styles.sectionTitle}>🔥 Categorías populares</h2>
           <div className={styles.categoriesGrid}>
-            {CATEGORIES.map(cat => (
+            {categories.slice(0, 12).map(cat => (
               <Link
                 key={cat.nombre}
-                to={`/buscar-trabajadores?q=${cat.nombre}`}
+                to={`/buscar-trabajadores?q=${encodeURIComponent(cat.nombre)}`}
                 className={styles.categoryCard}
               >
                 <span className={styles.categoryIcon}>{cat.icono}</span>
@@ -217,16 +229,16 @@ export default function HomePage() {
             <div>
               <h4>Ayuda</h4>
               <ul className={styles.footerLinks}>
-                <li><a href="#">Centro de ayuda</a></li>
-                <li><a href="#">Preguntas frecuentes</a></li>
-                <li><a href="#">Contacto</a></li>
+                <li><a href="mailto:soporte@mischambitas.mx">Centro de ayuda</a></li>
+                <li><a href="mailto:soporte@mischambitas.mx">Contacto</a></li>
+                <li><Link to="/buscar-trabajadores">Buscar trabajadores</Link></li>
               </ul>
             </div>
             <div>
-              <h4>Legal</h4>
+              <h4>Empezar</h4>
               <ul className={styles.footerLinks}>
-                <li><a href="#">Términos y condiciones</a></li>
-                <li><a href="#">Política de privacidad</a></li>
+                <li><Link to="/registro/rol">Crear cuenta</Link></li>
+                <li><Link to="/login">Iniciar sesión</Link></li>
               </ul>
             </div>
           </div>

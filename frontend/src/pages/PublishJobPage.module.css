@@ -112,4 +112,9 @@
   .fields { grid-template-columns: 1fr; }
   .priceBtns { grid-template-columns: 1fr; }
   .summaryGrid { grid-template-columns: repeat(2, 1fr); }
+  .content { padding: var(--space-4); }
+  .urgencyBtns { flex-wrap: wrap; }
+  /* Botones de acción apilados y a todo el ancho (evita overflow y mejora el toque) */
+  .actionRow { flex-direction: column-reverse; gap: var(--space-3); }
+  .actionRow > :global(.btn) { width: 100%; }
 }

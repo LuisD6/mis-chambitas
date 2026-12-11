@@ -1,0 +1,111 @@
+.page { min-height: 100vh; background: var(--bg-page); }
+
+.backBtn {
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-5);
+}
+.backBtn:hover { color: var(--color-primary); }
+
+/* Cabecera */
+.header {
+  display: flex;
+  gap: var(--space-6);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
+}
+.headerMain { flex: 1; min-width: 0; }
+.badgeRow { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+.title { font-size: var(--font-size-2xl); font-weight: 800; margin-bottom: var(--space-2); }
+.meta { color: var(--text-muted); font-size: var(--font-size-sm); margin-bottom: var(--space-4); }
+.desc { color: var(--text-secondary); line-height: 1.7; white-space: pre-wrap; }
+
+.budgetBox {
+  flex-shrink: 0;
+  width: 220px;
+  background: var(--color-gray-50);
+  border-radius: var(--border-radius-lg);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: fit-content;
+}
+.budgetLabel { font-size: var(--font-size-xs); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.budgetVal { font-size: var(--font-size-xl); color: var(--color-primary); }
+.clientLink { margin-top: var(--space-2); font-size: var(--font-size-sm); color: var(--color-primary); font-weight: 600; }
+
+/* Acciones del dueño */
+.ownerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+}
+
+.myApp {
+  margin: var(--space-5) 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-gray-50);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+/* Postulantes */
+.applicants { margin-top: var(--space-6); }
+.sectionTitle { font-size: var(--font-size-xl); font-weight: 700; margin-bottom: var(--space-4); }
+.empty { color: var(--text-muted); padding: var(--space-6); text-align: center; background: var(--bg-card); border: 1px dashed var(--border-color); border-radius: var(--border-radius-lg); }
+
+.applicant {
+  display: flex;
+  gap: var(--space-4);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+.applicantAccepted { border-color: var(--color-success); background: var(--color-success-bg); }
+.applicantRejected { opacity: 0.6; }
+
+.appAvatar { display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--color-primary); background: var(--color-gray-200); overflow: hidden; }
+.appInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.appNameRow { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.appCat { font-size: var(--font-size-sm); color: var(--text-secondary); }
+.appRating { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-sm); color: var(--text-muted); }
+.appMsg { font-style: italic; color: var(--text-secondary); margin: var(--space-2) 0; }
+.appOffer { display: flex; gap: var(--space-4); font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); }
+
+.appActions { display: flex; flex-direction: column; gap: var(--space-2); align-items: stretch; flex-shrink: 0; }
+
+/* Modal */
+.modalOverlay {
+  position: fixed; inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; padding: var(--space-4);
+}
+.modal {
+  background: var(--bg-card);
+  border-radius: var(--border-radius-lg);
+  padding: var(--space-6);
+  width: 100%; max-width: 460px;
+  box-shadow: var(--shadow-xl);
+}
+.modal h3 { margin-bottom: var(--space-4); }
+.starPicker { display: flex; gap: var(--space-1); margin-bottom: var(--space-4); }
+.starBtn { font-size: 2rem; color: #F59E0B; line-height: 1; }
+.modalBtns { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
+
+@media (max-width: 768px) {
+  .header { flex-direction: column; }
+  .budgetBox { width: 100%; }
+  .applicant { flex-direction: column; }
+  .appActions { flex-direction: row; flex-wrap: wrap; }
+}

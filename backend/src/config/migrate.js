@@ -134,16 +134,53 @@ CREATE TABLE IF NOT EXISTS favorites (
   UNIQUE(user_id, worker_id)
 );
 
+-- Verificaciones de identidad (ERS)
+CREATE TABLE IF NOT EXISTS identity_verifications (
+  id                      UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id                 UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tipo_documento          VARCHAR(50) NOT NULL,
+  numero_documento        VARCHAR(100),
+  documento_frontal_url   VARCHAR(500) NOT NULL,
+  documento_posterior_url VARCHAR(500),
+  estado                  VARCHAR(20) NOT NULL DEFAULT 'pendiente'
+    CHECK (estado IN ('pendiente','aprobada','rechazada')),
+  observaciones           TEXT,
+  admin_id                UUID REFERENCES users(id),
+  created_at              TIMESTAMPTZ DEFAULT NOW(),
+  reviewed_at             TIMESTAMPTZ
+);
+
+-- Reportes / quejas entre usuarios (ERS)
+CREATE TABLE IF NOT EXISTS user_reports (
+  id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  reportante_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reportado_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  job_id        UUID REFERENCES jobs(id) ON DELETE SET NULL,
+  motivo        VARCHAR(100) NOT NULL,
+  descripcion   TEXT NOT NULL,
+  estado        VARCHAR(20) NOT NULL DEFAULT 'pendiente'
+    CHECK (estado IN ('pendiente','en_revision','resuelto','descartado')),
+  resolucion    TEXT,
+  admin_id      UUID REFERENCES users(id),
+  created_at    TIMESTAMPTZ DEFAULT NOW(),
+  resolved_at   TIMESTAMPTZ
+);
+
 -- Índices para búsquedas frecuentes
 CREATE INDEX IF NOT EXISTS idx_jobs_estado ON jobs(estado);
 CREATE INDEX IF NOT EXISTS idx_jobs_categoria ON jobs(categoria);
 CREATE INDEX IF NOT EXISTS idx_jobs_cliente ON jobs(cliente_id);
 CREATE INDEX IF NOT EXISTS idx_worker_categoria ON worker_profiles(categoria);
 CREATE INDEX IF NOT EXISTS idx_applications_job ON applications(job_id);
+CREATE INDEX IF NOT EXISTS idx_applications_worker ON applications(worker_id);
+CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_receptor ON reviews(receptor_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_job_autor ON reviews(job_id, autor_id);
+CREATE INDEX IF NOT EXISTS idx_verifications_estado ON identity_verifications(estado);
+CREATE INDEX IF NOT EXISTS idx_reports_estado ON user_reports(estado);
 `;
 
-async function migrate() {
+async function runMigrations({ closePool = false } = {}) {
   const client = await pool.connect();
   try {
     console.log('🔄 Ejecutando migraciones...');
@@ -151,11 +188,17 @@ async function migrate() {
     console.log('✅ Migraciones completadas correctamente.');
   } catch (err) {
     console.error('❌ Error en migraciones:', err.message);
-    process.exit(1);
+    throw err;
   } finally {
     client.release();
-    await pool.end();
+    if (closePool) {
+      await pool.end();
+    }
   }
 }
 
-migrate();
+if (require.main === module) {
+  runMigrations({ closePool: true }).catch(() => process.exit(1));
+}
+
+module.exports = { runMigrations };

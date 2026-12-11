@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { waLink } from '../../services/helpers.js';
 import styles from './WorkerCard.module.css';
 
 function Stars({ value = 0 }) {
@@ -12,13 +13,14 @@ function Stars({ value = 0 }) {
   );
 }
 
-export default function WorkerCard({ worker }) {
+export default function WorkerCard({ worker, isFavorite, onToggleFavorite }) {
   const {
-    id, nombre, avatar_url, categoria, colonia, disponible,
+    id, nombre, avatar_url, categoria, colonia, disponible, telefono,
     precio_visita, nivel_verificacion, calificacion_promedio, total_resenas,
   } = worker;
 
   const verificado = nivel_verificacion === 'verificado';
+  const wa = waLink(telefono, `Hola ${nombre}, te contacto desde Mis Chambitas. Necesito tus servicios de ${categoria}.`);
 
   return (
     <div className={styles.card}>
@@ -34,6 +36,15 @@ export default function WorkerCard({ worker }) {
         <div className={styles.headerRow}>
           <h3 className={styles.name}>{nombre}</h3>
           {verificado && <span className="badge badge-success">✓ Verificado</span>}
+          {onToggleFavorite && (
+            <button
+              className={styles.favBtn}
+              title={isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}
+              onClick={() => onToggleFavorite(id)}
+            >
+              {isFavorite ? '❤️' : '🤍'}
+            </button>
+          )}
         </div>
         <p className={styles.categoria}>{categoria}</p>
         <div className={styles.ratingRow}>
@@ -54,9 +65,15 @@ export default function WorkerCard({ worker }) {
         )}
         <div className={styles.btns}>
           <Link to={`/trabajador/${id}`} className="btn btn-outline btn-sm">Ver perfil completo</Link>
-          <button className="btn btn-primary btn-sm">
-            <span>💬</span> Contactar
-          </button>
+          {wa ? (
+            <a href={wa} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm">
+              <span>💬</span> Contactar
+            </a>
+          ) : (
+            <Link to={`/trabajador/${id}`} className="btn btn-primary btn-sm">
+              <span>💬</span> Contactar
+            </Link>
+          )}
         </div>
       </div>
     </div>

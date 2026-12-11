@@ -135,6 +135,16 @@
 }
 .switchLink a { color: var(--color-primary); font-weight: 600; }
 
+.infoMsg {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--border-radius);
+  text-align: center;
+}
+
 .terms {
   text-align: center;
   font-size: var(--font-size-xs);

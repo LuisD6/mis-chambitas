@@ -1,0 +1,11 @@
+{
+  "appId": "mx.mischambitas.app",
+  "appName": "Mis Chambitas",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

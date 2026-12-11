@@ -170,10 +170,38 @@
 .quickForm p  { font-size: var(--font-size-sm); color: var(--text-secondary); }
 .privacyNote { font-size: var(--font-size-xs); color: var(--text-muted); text-align: center; }
 
+/* Barra de contacto fija — solo móvil */
+.mobileContactBar { display: none; }
+
 @media (max-width: 1024px) {
   .layout { grid-template-columns: 1fr; }
   .sidebar { position: static; }
   .reviewsGrid { grid-template-columns: 1fr; }
   .gallery { grid-template-columns: repeat(3,1fr); }
   .triCols { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+  .layout { padding: var(--space-5) 0; gap: var(--space-5); }
+  .profileHeader { flex-direction: column; align-items: center; text-align: center; padding: var(--space-6); }
+  .gallery { grid-template-columns: repeat(2,1fr); }
+  .topBar { display: none; }
+  /* La tarjeta de contacto del sidebar se reemplaza por la barra fija */
+  .contactCard { display: none; }
+  /* Espacio para no tapar contenido con la barra de contacto + navegación */
+  .page { padding-bottom: 72px; }
+
+  .mobileContactBar {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    position: fixed;
+    left: 0; right: 0;
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    z-index: 150;
+    background: #fff;
+    border-top: 1px solid var(--border-color);
+    box-shadow: 0 -2px 12px rgba(0,0,0,0.08);
+    padding: var(--space-3) var(--space-4);
+  }
 }

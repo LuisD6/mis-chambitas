@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
+import { COLONIAS as COLONIAS_TLAPA, CATEGORIAS, budgetLabel, timeSince as since } from '../services/helpers.js';
 import styles from './SearchJobsPage.module.css';
 
-const COLONIAS = ['Todas las colonias','Centro','San Francisco','El Alto','La Cumbre','El Mirador'];
+const COLONIAS = ['Todas las colonias', ...COLONIAS_TLAPA];
 const URGENCIAS = [
   { val: '', label: 'Cualquier fecha' },
   { val: 'urgente', label: 'Urgente (Hoy o mañana) ⚡' },
@@ -12,7 +14,7 @@ const URGENCIAS = [
   { val: 'programada', label: 'Fecha programada' },
 ];
 
-function JobCard({ job, onApply }) {
+function JobCard({ job, onApply, applied }) {
   const urgencyColor = { urgente: 'badge-danger', esta_semana: 'badge-warning', programada: 'badge-primary' };
   return (
     <div className={styles.jobCard}>
@@ -34,38 +36,28 @@ function JobCard({ job, onApply }) {
         <div className={styles.jobMeta}>
           {job.colonia && <span>📍 {job.colonia}</span>}
           {job.fecha_deseada && <span>📅 {new Date(job.fecha_deseada).toLocaleDateString('es-MX',{day:'numeric',month:'long'})}</span>}
-          <span className={styles.jobAge}>Publicado hace {timeSince(job.created_at)}</span>
+          <span className={styles.jobAge}>Publicado hace {since(job.created_at)}</span>
         </div>
       </div>
       <div className={styles.jobRight}>
         <div className={styles.jobBudget}>
           <span className={styles.budgetLabel}>Presupuesto estimado</span>
-          <span className={styles.budgetVal}>
-            {job.presupuesto_min && job.presupuesto_max
-              ? `$${job.presupuesto_min.toLocaleString()} – $${job.presupuesto_max.toLocaleString()}`
-              : job.nivel_precio === 'economico' ? 'Hasta $500'
-              : job.nivel_precio === 'moderado'  ? '$500 – $1,500'
-              : 'Abierto a ofertas'}
-          </span>
+          <span className={styles.budgetVal}>{budgetLabel(job)}</span>
           <span className={styles.budgetSub}>Pago por el trabajo completo</span>
         </div>
         <div className={styles.jobActions}>
-          <button className="btn btn-outline btn-sm">👁️ Ver detalle</button>
-          <button className="btn btn-primary btn-sm" onClick={() => onApply(job)}>
-            📨 Postularme
-          </button>
-          <button className="btn btn-ghost btn-sm">🔖 Guardar</button>
+          <Link to={`/trabajo/${job.id}`} className="btn btn-outline btn-sm">👁️ Ver detalle</Link>
+          {applied ? (
+            <button className="btn btn-ghost btn-sm" disabled>✅ Ya postulado</button>
+          ) : (
+            <button className="btn btn-primary btn-sm" onClick={() => onApply(job)}>
+              📨 Postularme
+            </button>
+          )}
         </div>
       </div>
     </div>
   );
-}
-
-function timeSince(date) {
-  const s = Math.floor((Date.now() - new Date(date)) / 1000);
-  if (s < 3600)  return `${Math.floor(s/60)} min`;
-  if (s < 86400) return `${Math.floor(s/3600)} h`;
-  return `${Math.floor(s/86400)} días`;
 }
 
 function ApplyModal({ job, onClose, onSubmit }) {
@@ -120,6 +112,7 @@ export default function SearchJobsPage() {
   const [jobs, setJobs]         = useState([]);
   const [total, setTotal]       = useState(0);
   const [loading, setLoading]   = useState(false);
+  const [categories, setCategories] = useState(CATEGORIAS);
   const [categoria, setCategoria] = useState('');
   const [colonia, setColonia]   = useState('');
   const [urgencia, setUrgencia] = useState('');
@@ -127,9 +120,29 @@ export default function SearchJobsPage() {
   const [precioMax, setPrecioMax] = useState(5000);
   const [orden, setOrden]       = useState('reciente');
   const [applyJob, setApplyJob] = useState(null);
+  const [appliedIds, setAppliedIds] = useState(new Set());
+  const [showFilters, setShowFilters] = useState(false);
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const filtrosActivos = [categoria, colonia, urgencia].filter(Boolean).length;
 
-  const fetchJobs = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    api.get('/search/categories')
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) setCategories(rows.map((r) => r.nombre));
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    api.get('/workers/me/applications', token)
+      .then(apps => setAppliedIds(new Set(apps.map(a => a.job_id))))
+      .catch(() => {});
+  }, [token]);
+
+  const fetchJobs = useCallback(async (pageNum = 1, append = false) => {
+    append ? setLoadingMore(true) : setLoading(true);
     try {
       const p = new URLSearchParams();
       if (categoria) p.set('categoria', categoria);
@@ -137,17 +150,24 @@ export default function SearchJobsPage() {
       if (urgencia)  p.set('urgencia', urgencia);
       p.set('precio_min', precioMin);
       p.set('precio_max', precioMax);
+      p.set('orden', orden);
+      p.set('page', pageNum);
       const data = await api.get(`/jobs?${p}`);
-      setJobs(data.jobs); setTotal(data.total);
-    } catch { setJobs([]); }
-    finally  { setLoading(false); }
-  }, [categoria, colonia, urgencia, precioMin, precioMax]);
+      setJobs(prev => append ? [...prev, ...data.jobs] : data.jobs);
+      setTotal(data.total);
+    } catch { if (!append) setJobs([]); }
+    finally  { append ? setLoadingMore(false) : setLoading(false); }
+  }, [categoria, colonia, urgencia, precioMin, precioMax, orden]);
 
-  useEffect(() => { fetchJobs(); }, [fetchJobs]);
+  // Al cambiar filtros/orden: vuelve a página 1.
+  useEffect(() => { setPage(1); fetchJobs(1, false); }, [fetchJobs]);
+
+  const loadMore = () => { const next = page + 1; setPage(next); fetchJobs(next, true); };
 
   const handleApply = async (jobId, body) => {
     try {
       await api.post(`/jobs/${jobId}/apply`, body, token);
+      setAppliedIds(prev => new Set(prev).add(jobId));
       alert('¡Propuesta enviada con éxito!');
     } catch (err) { alert(err.message); }
   };
@@ -157,8 +177,15 @@ export default function SearchJobsPage() {
       <Navbar />
       <div className={styles.layout}>
 
-        {/* Filtros */}
-        <aside className={styles.filters}>
+        {/* Fondo oscuro de la hoja de filtros (solo móvil) */}
+        {showFilters && <div className={styles.sheetBackdrop} onClick={() => setShowFilters(false)} />}
+
+        {/* Filtros (sidebar en escritorio, hoja deslizante en móvil) */}
+        <aside className={`${styles.filters} ${showFilters ? styles.filtersOpen : ''}`}>
+          <div className={styles.sheetHeader}>
+            <h2>Filtros</h2>
+            <button className={styles.sheetClose} aria-label="Cerrar filtros" onClick={() => setShowFilters(false)}>✕</button>
+          </div>
           <div className={styles.filtersHeader}>
             <h2>Filtros de solicitudes</h2>
             <button className={styles.clearBtn}
@@ -171,7 +198,7 @@ export default function SearchJobsPage() {
             <label className={styles.filterLabel}>Categoría de oficio</label>
             <select className="form-control" value={categoria} onChange={e => setCategoria(e.target.value)}>
               <option value="">Selecciona tu oficio</option>
-              {['Albañilería','Plomería','Electricidad','Loseta','Pintura','Carpintería'].map(c => (
+              {categories.map(c => (
                 <option key={c}>{c}</option>
               ))}
             </select>
@@ -183,7 +210,7 @@ export default function SearchJobsPage() {
               {COLONIAS.map(c => <option key={c}>{c}</option>)}
             </select>
             <div className={styles.tagRow}>
-              {['Centro','San Francisco','El Alto','La Cumbre','El Mirador'].map(b => (
+              {COLONIAS_TLAPA.slice(0, 6).map(b => (
                 <button key={b} className={`${styles.tag} ${colonia===b?styles.tagActive:''}`}
                   onClick={() => setColonia(b===colonia?'':b)}>{b}</button>
               ))}
@@ -227,12 +254,14 @@ export default function SearchJobsPage() {
             ))}
           </div>
 
-          <button className="btn btn-primary btn-full" onClick={fetchJobs}>Aplicar filtros</button>
-          <button className="btn btn-ghost btn-full btn-sm">🔖 Guardar búsqueda</button>
+          <button className="btn btn-primary btn-full" onClick={() => { fetchJobs(); setShowFilters(false); }}>Aplicar filtros</button>
         </aside>
 
         {/* Resultados */}
         <main className={styles.results}>
+          <button className={styles.mobileFilterBtn} onClick={() => setShowFilters(true)}>
+            🎛️ Filtros{filtrosActivos ? ` · ${filtrosActivos}` : ''}
+          </button>
           <div className={styles.resultsHeader}>
             <div>
               <h1 className={styles.resultsTitle}>
@@ -254,9 +283,15 @@ export default function SearchJobsPage() {
 
           <div className={styles.jobsList}>
             {jobs.map(j => (
-              <JobCard key={j.id} job={j} onApply={setApplyJob} />
+              <JobCard key={j.id} job={j} onApply={setApplyJob} applied={appliedIds.has(j.id)} />
             ))}
           </div>
+
+          {!loading && jobs.length < total && (
+            <button className={`btn btn-outline ${styles.loadMore}`} onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? 'Cargando...' : `Ver más (${total - jobs.length} restantes)`}
+            </button>
+          )}
 
           {!loading && jobs.length === 0 && (
             <div className={styles.empty}>
@@ -267,7 +302,7 @@ export default function SearchJobsPage() {
 
           <div className={styles.tipBar}>
             💡 <strong>Consejo:</strong> Postúlate solo a los trabajos que puedes realizar y responde rápido para tener más oportunidades.
-            <button className={styles.tipBtn}>Ver mis postulaciones →</button>
+            <Link to="/trabajador/perfil?seccion=postulaciones" className={styles.tipBtn}>Ver mis postulaciones →</Link>
           </div>
         </main>
       </div>

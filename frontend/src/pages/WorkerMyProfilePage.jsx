@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
+import ReviewModal from '../components/ReviewModal.jsx';
+import VerificationModal from '../components/VerificationModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
+import { budgetLabel, CATEGORIAS as CATEGORIAS_DEFAULT } from '../services/helpers.js';
 import styles from './WorkerMyProfilePage.module.css';
 
 /* ── Estrellas ── */
@@ -45,15 +48,15 @@ function Toast({ msg, type, onDone }) {
   );
 }
 
-const CATEGORIAS = ['Albañilería', 'Plomería', 'Electricidad', 'Loseta', 'Pintura', 'Carpintería', 'Herrería', 'Impermeabilización'];
-
 export default function WorkerMyProfilePage() {
   const { user, token, logout } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [categorias, setCategorias] = useState(CATEGORIAS_DEFAULT);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeMenu, setActiveMenu] = useState('perfil');
+  const [activeMenu, setActiveMenu] = useState(searchParams.get('seccion') || 'perfil');
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
   const [formPersonal, setFormPersonal] = useState({});
@@ -61,6 +64,17 @@ export default function WorkerMyProfilePage() {
   const [formPassword, setFormPassword] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [formDelete, setFormDelete] = useState({ password: '' });
   const [newEspecialidad, setNewEspecialidad] = useState('');
+  const [misPostulaciones, setMisPostulaciones] = useState(null);
+  const [formEvidence, setFormEvidence] = useState({ titulo: '', descripcion: '', imagen_url: '', categoria: '' });
+  const [reviewClient, setReviewClient] = useState(null);
+
+  useEffect(() => {
+    api.get('/search/categories')
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) setCategorias(rows.map((r) => r.nombre));
+      })
+      .catch(() => {});
+  }, []);
 
   const showToast = (msg, type = 'success') => setToast({ msg, type });
 
@@ -155,14 +169,59 @@ export default function WorkerMyProfilePage() {
     finally { setSaving(false); }
   };
 
+  /* ── Cargar mis postulaciones (al abrir la sección) ── */
+  useEffect(() => {
+    if (activeMenu !== 'postulaciones' || misPostulaciones !== null) return;
+    api.get('/workers/me/applications', token)
+      .then(setMisPostulaciones)
+      .catch(() => setMisPostulaciones([]));
+  }, [activeMenu, misPostulaciones, token]);
+
+  /* ── Evidencias: agregar (por URL) y eliminar ── */
+  const handleAddEvidence = async (e) => {
+    e.preventDefault();
+    if (!formEvidence.imagen_url) return showToast('La URL de la imagen es requerida', 'error');
+    setSaving(true);
+    try {
+      const ev = await api.post('/workers/me/evidences', formEvidence, token);
+      setData(prev => ({ ...prev, evidencias: [ev, ...(prev.evidencias || [])] }));
+      setFormEvidence({ titulo: '', descripcion: '', imagen_url: '', categoria: '' });
+      setModal(null);
+      showToast('Evidencia agregada 📷');
+    } catch (e) { showToast(e.message, 'error'); }
+    finally { setSaving(false); }
+  };
+
+  const handleDeleteEvidence = async (id) => {
+    if (!confirm('¿Eliminar esta evidencia?')) return;
+    try {
+      await api.delete(`/workers/me/evidences/${id}`, token);
+      setData(prev => ({ ...prev, evidencias: prev.evidencias.filter(ev => ev.id !== id) }));
+      showToast('Evidencia eliminada');
+    } catch (e) { showToast(e.message, 'error'); }
+  };
+
+  /* ── Reseñar al cliente (chambas finalizadas) ── */
+  const submitClientReview = async ({ calificacion, comentario }) => {
+    try {
+      await api.post('/reviews', {
+        job_id: reviewClient.job_id, receptor_id: reviewClient.cliente_id, calificacion, comentario,
+      }, token);
+      setMisPostulaciones(null); // recarga la lista (ahora marcará ya_resene)
+      showToast('¡Reseña enviada! ⭐');
+      return true;
+    } catch (e) { showToast(e.message, 'error'); return false; }
+  };
+
   const menuItems = [
-    { id: 'perfil',      icon: '👤', label: 'Mi Perfil' },
-    { id: 'disponib',    icon: '🟢', label: 'Disponibilidad' },
-    { id: 'tarifas',     icon: '💲', label: 'Oficios y Tarifas' },
-    { id: 'evidencias',  icon: '📷', label: 'Evidencias (Portafolio)' },
-    { id: 'resenas',     icon: '⭐', label: 'Reseñas' },
-    { id: 'solicitudes', icon: '📋', label: 'Solicitudes' },
-    { id: 'cuenta',      icon: '⚙️', label: 'Cuenta y Seguridad' },
+    { id: 'perfil',        icon: '👤', label: 'Mi Perfil' },
+    { id: 'disponib',      icon: '🟢', label: 'Disponibilidad' },
+    { id: 'tarifas',       icon: '💲', label: 'Oficios y Tarifas' },
+    { id: 'evidencias',    icon: '📷', label: 'Evidencias (Portafolio)' },
+    { id: 'postulaciones', icon: '📨', label: 'Mis Postulaciones' },
+    { id: 'resenas',       icon: '⭐', label: 'Reseñas' },
+    { id: 'solicitudes',   icon: '📋', label: 'Solicitudes' },
+    { id: 'cuenta',        icon: '⚙️', label: 'Cuenta y Seguridad' },
   ];
 
   if (loading) return <><Navbar /><div className="spinner" /></>;
@@ -220,10 +279,10 @@ export default function WorkerMyProfilePage() {
           </div>
           <div className={styles.helpCard}>
             <p>¿Necesitas ayuda?</p>
-            <small>Visita nuestro Centro de Ayuda</small>
-            <button className="btn btn-primary btn-sm" style={{ marginTop: 'var(--space-3)', width: '100%' }}>
-              Ir al Centro de Ayuda
-            </button>
+            <small>Escríbenos y te apoyamos.</small>
+            <a href="mailto:soporte@mischambitas.mx" className="btn btn-primary btn-sm" style={{ marginTop: 'var(--space-3)', width: '100%' }}>
+              Contactar soporte
+            </a>
           </div>
         </aside>
 
@@ -240,7 +299,6 @@ export default function WorkerMyProfilePage() {
               <p className={styles.pageSub}>Gestiona tu información y mejora tu presencia en Chambita.</p>
             </div>
             <div className={styles.headerRight}>
-              <button className={styles.notifBtn}>🔔</button>
               <div className={styles.userChip}>
                 <div className={`avatar avatar-md ${styles.userAvatar}`}>{nombre?.[0] || user?.nombre?.[0]}</div>
                 <div>
@@ -283,6 +341,15 @@ export default function WorkerMyProfilePage() {
                   style={{ width: nivel_verificacion === 'verificado' ? '100%' : nivel_verificacion === 'en_proceso' ? '60%' : '20%' }}
                 />
               </div>
+              {nivel_verificacion === 'pendiente' && (
+                <button
+                  className="btn btn-outline btn-sm"
+                  style={{ marginTop: 'var(--space-2)' }}
+                  onClick={() => setModal('verify')}
+                >
+                  🛡️ Verificar identidad
+                </button>
+              )}
             </div>
 
             <div className={styles.topCard}>
@@ -475,7 +542,7 @@ export default function WorkerMyProfilePage() {
             <div className={styles.card}>
               <div className={styles.cardHeader}>
                 <h2>Portafolio de Evidencias</h2>
-                <button className="btn btn-primary btn-sm">+ Subir evidencia</button>
+                <button className="btn btn-primary btn-sm" onClick={() => setModal('evidence')}>+ Subir evidencia</button>
               </div>
               <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--text-secondary)', marginBottom: 'var(--space-5)' }}>
                 Muestra fotos de tus trabajos realizados para generar más confianza en los clientes.
@@ -483,8 +550,13 @@ export default function WorkerMyProfilePage() {
               {evidencias.length > 0 ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
                   {evidencias.map(ev => (
-                    <div key={ev.id} style={{ borderRadius: 'var(--border-radius-lg)', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
+                    <div key={ev.id} style={{ position: 'relative', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
                       <img src={ev.imagen_url} alt={ev.titulo} style={{ width: '100%', height: '150px', objectFit: 'cover' }} />
+                      <button
+                        onClick={() => handleDeleteEvidence(ev.id)}
+                        title="Eliminar evidencia"
+                        style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(220,38,38,0.9)', color: '#fff', borderRadius: '50%', width: 28, height: 28, fontSize: '0.9rem', lineHeight: 1 }}
+                      >✕</button>
                       <div style={{ padding: 'var(--space-3)' }}>
                         <strong style={{ fontSize: 'var(--font-size-sm)', display: 'block' }}>{ev.titulo}</strong>
                         {ev.descripcion && <small style={{ color: 'var(--text-muted)' }}>{ev.descripcion}</small>}
@@ -499,7 +571,63 @@ export default function WorkerMyProfilePage() {
                   <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-sm)' }}>
                     Sube fotos de tus trabajos anteriores para demostrar tu experiencia.
                   </p>
-                  <button className="btn btn-primary" style={{ marginTop: 'var(--space-4)' }}>+ Subir primera evidencia</button>
+                  <button className="btn btn-primary" style={{ marginTop: 'var(--space-4)' }} onClick={() => setModal('evidence')}>+ Subir primera evidencia</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ══════════════ SECCIÓN: MIS POSTULACIONES ══════════════ */}
+          {activeMenu === 'postulaciones' && (
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <h2>Mis Postulaciones</h2>
+                <Link to="/buscar-trabajos" className="btn btn-primary btn-sm">Buscar más chambas</Link>
+              </div>
+              {misPostulaciones === null ? (
+                <div className="spinner" />
+              ) : misPostulaciones.length > 0 ? (
+                <div className={styles.solicList}>
+                  {misPostulaciones.map(p => {
+                    const estadoCls = p.estado === 'aceptada' ? 'badge-success'
+                      : p.estado === 'rechazada' ? 'badge-danger' : 'badge-gray';
+                    return (
+                      <div key={p.id} className={styles.solicItem}
+                        style={{ padding: 'var(--space-4)', border: '1px solid var(--border-color)', borderRadius: 'var(--border-radius-lg)' }}>
+                        <div className={styles.solicInfo}>
+                          <strong>{p.titulo}</strong>
+                          <span>{p.cliente_nombre} · {p.categoria}{p.colonia ? ` · 📍 ${p.colonia}` : ''}</span>
+                          <small>
+                            {p.precio ? `Propuesta: $${p.precio}` : ''} {p.tiempo_est ? `· ${p.tiempo_est}` : ''}
+                            {' · '}Presupuesto: {budgetLabel(p)}
+                          </small>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', alignItems: 'flex-end' }}>
+                          <span className={`badge ${estadoCls}`}>{p.estado}</span>
+                          <small style={{ color: 'var(--text-muted)' }}>chamba: {p.job_estado}</small>
+                          {p.estado === 'aceptada' && p.job_estado === 'finalizada' && !p.ya_resene && (
+                            <button className="btn btn-accent btn-sm"
+                              onClick={() => setReviewClient({ job_id: p.job_id, cliente_id: p.cliente_id, cliente_nombre: p.cliente_nombre })}>
+                              ⭐ Calificar cliente
+                            </button>
+                          )}
+                          {p.ya_resene && <small style={{ color: 'var(--color-success)' }}>✓ Ya calificaste</small>}
+                          <Link to={`/trabajo/${p.job_id}`} className="btn btn-outline btn-sm">Ver chamba</Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div style={{ textAlign: 'center', padding: 'var(--space-12)', background: 'var(--color-gray-50)', borderRadius: 'var(--border-radius-lg)' }}>
+                  <div style={{ fontSize: '3rem', marginBottom: 'var(--space-3)' }}>📨</div>
+                  <h3>Aún no te has postulado</h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-sm)', marginTop: 'var(--space-2)' }}>
+                    Explora las chambas disponibles y envía tu primera propuesta.
+                  </p>
+                  <Link to="/buscar-trabajos" className="btn btn-primary" style={{ marginTop: 'var(--space-4)', display: 'inline-block' }}>
+                    Buscar chambas
+                  </Link>
                 </div>
               )}
             </div>
@@ -571,7 +699,7 @@ export default function WorkerMyProfilePage() {
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', alignItems: 'flex-end' }}>
                         <span className="badge badge-success">Activa</span>
-                        <Link to="/buscar-trabajos" className="btn btn-outline btn-sm">Ver detalle</Link>
+                        <Link to={`/trabajo/${s.id}`} className="btn btn-outline btn-sm">Ver detalle</Link>
                       </div>
                     </div>
                   ))}
@@ -703,7 +831,7 @@ export default function WorkerMyProfilePage() {
                 onChange={e => setFormOficio(p => ({ ...p, categoria: e.target.value }))}
               >
                 <option value="">Selecciona una categoría</option>
-                {CATEGORIAS.map(c => <option key={c} value={c}>{c}</option>)}
+                {categorias.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div className={styles.formGroup}>
@@ -822,6 +950,50 @@ export default function WorkerMyProfilePage() {
         </Modal>
       )}
 
+      {/* Modal: Subir evidencia (por URL) */}
+      {modal === 'evidence' && (
+        <Modal title="Subir Evidencia" onClose={() => setModal(null)}>
+          <form onSubmit={handleAddEvidence} className={styles.modalForm}>
+            <div className={styles.formGroup}>
+              <label>URL de la imagen *</label>
+              <input
+                type="url" className="input" required placeholder="https://..."
+                value={formEvidence.imagen_url}
+                onChange={e => setFormEvidence(p => ({ ...p, imagen_url: e.target.value }))}
+              />
+              <small style={{ color: 'var(--text-muted)' }}>Pega el enlace de una foto de tu trabajo (ej. de Imgur o Google Fotos).</small>
+            </div>
+            {formEvidence.imagen_url && (
+              <img src={formEvidence.imagen_url} alt="Vista previa"
+                style={{ width: '100%', height: 160, objectFit: 'cover', borderRadius: 'var(--border-radius)' }}
+                onError={e => { e.currentTarget.style.display = 'none'; }} />
+            )}
+            <div className={styles.formGroup}>
+              <label>Título</label>
+              <input
+                type="text" className="input" placeholder="Ej. Instalación de centro de carga"
+                value={formEvidence.titulo}
+                onChange={e => setFormEvidence(p => ({ ...p, titulo: e.target.value }))}
+              />
+            </div>
+            <div className={styles.formGroup}>
+              <label>Descripción</label>
+              <textarea
+                className="input" rows="3" style={{ resize: 'vertical' }}
+                value={formEvidence.descripcion}
+                onChange={e => setFormEvidence(p => ({ ...p, descripcion: e.target.value }))}
+              />
+            </div>
+            <div className={styles.modalActions}>
+              <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancelar</button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Subiendo...' : '📷 Subir evidencia'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {/* Modal: Eliminar cuenta */}
       {modal === 'delete' && (
         <Modal title="⚠️ Eliminar Cuenta" onClose={() => setModal(null)}>
@@ -849,6 +1021,27 @@ export default function WorkerMyProfilePage() {
             </div>
           </form>
         </Modal>
+      )}
+
+      {/* Modal: reseña al cliente */}
+      {reviewClient && (
+        <ReviewModal
+          titulo={reviewClient.cliente_nombre}
+          onClose={() => setReviewClient(null)}
+          onSubmit={submitClientReview}
+        />
+      )}
+
+      {/* Modal: verificación de identidad */}
+      {modal === 'verify' && (
+        <VerificationModal
+          token={token}
+          onClose={() => setModal(null)}
+          onSuccess={() => {
+            setData(prev => ({ ...prev, nivel_verificacion: 'en_proceso' }));
+            showToast('Solicitud de verificación enviada 🛡️');
+          }}
+        />
       )}
 
     </div>

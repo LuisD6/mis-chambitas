@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
+import ReportModal from '../components/ReportModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
 import styles from './ClientProfilePage.module.css';
@@ -12,10 +13,11 @@ function Stars({ value=0 }) {
 
 export default function ClientProfilePage() {
   const { id } = useParams();
-  const { token } = useAuth();
+  const { user, token } = useAuth();
   const [client, setClient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]   = useState('');
+  const [showReport, setShowReport] = useState(false);
 
   useEffect(() => {
     api.get(`/users/client/${id}`, token)
@@ -41,9 +43,13 @@ export default function ClientProfilePage() {
     <div className={styles.page}>
       <Navbar />
       <div className="container" style={{padding:'var(--space-8) var(--space-6)'}}>
-        <div className={styles.topBar}>
+        <div className={styles.topBar} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-3)' }}>
           <button className={styles.backBtn} onClick={() => history.back()}>← Volver a resultados</button>
-          <button className={styles.followBtn}>❤️ Seguir a este cliente</button>
+          {user && user.id !== id && ['cliente', 'trabajador'].includes(user.rol) && (
+            <button className="btn btn-outline btn-sm" style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)' }} onClick={() => setShowReport(true)}>
+              🚩 Reportar usuario
+            </button>
+          )}
         </div>
 
         {/* Header del perfil */}
@@ -59,10 +65,14 @@ export default function ClientProfilePage() {
           </div>
           <div className={styles.verifBox}>
             <div className={styles.verifHeader}>
-              <span className={styles.verifShield}>🛡️</span>
+              <span className={styles.verifShield}>{verificado ? '🛡️' : '⏳'}</span>
               <div>
-                <strong>Identidad verificada</strong>
-                <p>Este cliente ha validado su identidad con el equipo de Chambita.</p>
+                <strong>{verificado ? 'Identidad verificada' : 'Verificación pendiente'}</strong>
+                <p>
+                  {verificado
+                    ? 'Este cliente ha validado su identidad con el equipo de Chambita.'
+                    : 'Este cliente aún no completa su proceso de verificación de identidad.'}
+                </p>
               </div>
             </div>
             <div className={styles.ratingBox}>
@@ -101,9 +111,6 @@ export default function ClientProfilePage() {
           <div className={styles.sectionHeader}>
             <h2>⭐ Lo que dicen los trabajadores</h2>
             <small>Comentarios y calificaciones de trabajadores que han realizado servicios para este cliente.</small>
-            <a href="#" style={{marginLeft:'auto',color:'var(--color-primary)',fontWeight:600,fontSize:'var(--font-size-sm)'}}>
-              Ver todas las opiniones ({total_resenas}) →
-            </a>
           </div>
           <div className={styles.reviewsGrid}>
             {resenas.map((r,i) => (
@@ -189,18 +196,23 @@ export default function ClientProfilePage() {
               <li>Reúnete en lugares públicos para el primer contacto</li>
               <li>Si algo no se siente bien, repórtalo a Chambita</li>
             </ul>
-            <a href="#" style={{fontSize:'var(--font-size-sm)',color:'var(--color-primary)',fontWeight:600}}>
-              Ver más consejos de seguridad →
-            </a>
           </div>
         </div>
 
         <div className={styles.footer}>
           <span>🛡️ En Chambita promovemos la confianza y el respeto mutuo.</span>
           <span>Califica tu experiencia al finalizar cada trabajo para ayudar a otros trabajadores.</span>
-          <button className="btn btn-outline btn-sm">Conocer cómo funciona la reputación</button>
         </div>
       </div>
+      {showReport && (
+        <ReportModal
+          reportadoId={id}
+          reportadoNombre={nombre}
+          token={token}
+          onClose={() => setShowReport(false)}
+          onSuccess={(msg) => alert(msg)}
+        />
+      )}
     </div>
   );
 }

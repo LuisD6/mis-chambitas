@@ -16,3 +16,13 @@ frontend/.env
 .DS_Store
 .vscode/
 Thumbs.db
+
+# Android / Gradle build caches
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+
+# Local artifacts & agent configs
+.claude/
+output/

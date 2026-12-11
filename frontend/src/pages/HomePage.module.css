@@ -249,6 +249,12 @@
     justify-content: center;
     gap: var(--space-4);
   }
+  /* El CTA largo debe poder ajustarse en pantallas chicas (evita overflow) */
+  .ctaInner a {
+    white-space: normal;
+    width: 100%;
+    text-align: center;
+  }
   .footerGrid {
     grid-template-columns: 1fr 1fr;
     gap: var(--space-6);

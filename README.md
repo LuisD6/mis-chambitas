@@ -30,7 +30,7 @@ mis-chambitas/
 └── README.md
 ```
 
-## Pantallas implementadas (10)
+## Pantallas implementadas (11)
 
 | # | Pantalla | Ruta | Rol |
 |---|----------|------|-----|
@@ -44,6 +44,44 @@ mis-chambitas/
 | 8 | Mi Perfil Trabajador | `/trabajador/perfil` | Trabajador |
 | 9 | Buscar Trabajadores | `/buscar-trabajadores` | Cliente |
 | 10 | Buscar Trabajos | `/buscar-trabajos` | Trabajador |
+| 11 | Detalle / Gestión de Chamba | `/trabajo/:id` | Cliente / Trabajador |
+
+## Bucle del marketplace (completo)
+
+El ciclo de vida de una chamba funciona de punta a punta:
+
+1. El **cliente publica** una chamba (`/cliente/publicar`).
+2. Los **trabajadores se postulan** (`/buscar-trabajos`); ven "Ya postulado" si ya lo hicieron.
+3. El cliente **revisa postulantes** y **acepta** uno (`/trabajo/:id`) → la chamba pasa a *en proceso* y el resto de postulaciones se rechazan.
+4. El cliente **finaliza** la chamba → se suma un *trabajo completado* al trabajador.
+5. El cliente **califica** al trabajador → su calificación se **recalcula** (promedio derivado de las reseñas).
+
+Funciones de apoyo: **favoritos** (agregar/quitar con corazón), **contacto por WhatsApp**
+(`wa.me`), **portafolio de evidencias** (alta por URL), y **"Mis Postulaciones"** del trabajador.
+
+Ver [`spec.md`](spec.md) para el análisis completo y el detalle de la API.
+
+## Mobile-first (máxima prioridad en celular)
+
+La mayoría del público usa celular, así que la UI sigue patrones de apps de servicios:
+- **Barra de navegación inferior** (bottom tab bar) en ≤768px, alcanzable con el pulgar,
+  con destinos según el rol (en vez de esconder la navegación en un hamburguesa).
+- **Filtros en hoja deslizante** (bottom sheet) en las búsquedas: un botón "Filtros"
+  abre un panel que sube desde abajo, en vez de apilar los filtros sobre los resultados.
+- **Barra de contacto fija** en el perfil del trabajador (WhatsApp/llamar siempre visible).
+- **Dashboards**: el menú lateral se convierte en una barra de pestañas horizontal y el
+  contenido ocupa todo el ancho.
+- **Áreas de toque** de mínimo ~44px, inputs a 16px (evitan el zoom de iOS) y soporte de
+  `safe-area-inset` para teléfonos con notch.
+- Verificado **sin desbordamiento horizontal** en 320 / 375 / 414px en todas las pantallas.
+
+## Recuperación de contraseña
+
+Flujo de "¿Olvidaste tu contraseña?" (`/recuperar`) basado en un token JWT de 15 min
+que se invalida tras un solo uso. **Sin servicio de correo configurado**, en
+`NODE_ENV=development` el token se devuelve en la respuesta para poder continuar el
+flujo. En **producción** debe enviarse por email (integrar un proveedor como Resend,
+SendGrid o Nodemailer en `auth.controller.js → forgotPassword`).
 
 ## Cómo iniciar
 

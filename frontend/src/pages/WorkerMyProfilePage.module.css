@@ -154,6 +154,39 @@
   .topCards   { grid-template-columns: 1fr 1fr; }
   .configGrid { grid-template-columns: 1fr; }
 }
+@media (max-width: 768px) {
+  /* El sidebar pasa a una barra de pestañas horizontal arriba */
+  .layout { flex-direction: column; }
+  .sidebar {
+    width: 100%; min-width: 0;
+    position: static; height: auto;
+    border-right: none; border-bottom: 1px solid var(--border-color);
+    padding: 0;
+  }
+  .sidebarMenu {
+    display: flex; flex-direction: row; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; gap: var(--space-1);
+    padding: var(--space-2);
+  }
+  .menuItem { width: auto; white-space: nowrap; padding: var(--space-2) var(--space-3); border-radius: var(--border-radius); }
+  .menuItemActive { border-right: none !important; border-bottom: 3px solid var(--color-primary); border-radius: var(--border-radius) var(--border-radius) 0 0; }
+  .helpCard { display: none; }
+  .main { padding: var(--space-4); }
+  .pageTitle { font-size: var(--font-size-xl); }
+  .topCards { grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+  .headerRight { width: 100%; flex-wrap: wrap; }
+
+  /* Cabeceras de tarjeta: el título y el botón se apilan en vez de apretarse */
+  .cardHeader { flex-wrap: wrap; gap: var(--space-3); }
+
+  /* Filas de solicitudes/postulaciones: apiladas a todo el ancho */
+  .solicItem { flex-direction: column; align-items: stretch; }
+  .solicItem > div:last-child { align-items: flex-start !important; }
+  .solicItem :global(.btn) { width: 100%; }
+}
+@media (max-width: 420px) {
+  .topCards { grid-template-columns: 1fr; }
+}
 
 /* ─── Modal ─── */
 .modalOverlay {

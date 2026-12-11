@@ -2,14 +2,14 @@ const pool = require('../config/db');
 
 // GET /api/search/workers
 const searchWorkers = async (req, res) => {
-  const { q, colonia, calificacion_min, solo_verificados, precio_max, page = 1, limit = 10, orden = 'calificacion' } = req.query;
+  const { q, colonia, calificacion_min, solo_verificados, solo_disponibles, precio_max, page = 1, limit = 10, orden = 'calificacion' } = req.query;
   const offset = (page - 1) * limit;
   const conditions = ['u.activo = true', "u.rol = 'trabajador'"];
   const params = [];
 
   if (q) {
     params.push(`%${q}%`);
-    conditions.push(`(wp.categoria ILIKE $${params.length} OR u.nombre ILIKE $${params.length} OR wp.descripcion ILIKE $${params.length})`);
+    conditions.push(`(wp.categoria ILIKE $${params.length} OR u.nombre ILIKE $${params.length} OR wp.descripcion ILIKE $${params.length} OR array_to_string(wp.especialidades, ' ') ILIKE $${params.length})`);
   }
   if (colonia) {
     params.push(colonia);
@@ -21,6 +21,9 @@ const searchWorkers = async (req, res) => {
   }
   if (solo_verificados === 'true') {
     conditions.push(`wp.nivel_verificacion = 'verificado'`);
+  }
+  if (solo_disponibles === 'true') {
+    conditions.push('wp.disponible = true');
   }
   if (precio_max) {
     params.push(parseFloat(precio_max));
@@ -41,7 +44,7 @@ const searchWorkers = async (req, res) => {
   try {
     const result = await client.query(`
       SELECT
-        u.id, u.nombre, u.avatar_url, u.verificado,
+        u.id, u.nombre, u.avatar_url, u.verificado, u.telefono,
         wp.categoria, wp.especialidades, wp.descripcion,
         wp.municipio, wp.colonia, wp.disponible,
         wp.precio_visita, wp.nivel_verificacion,
@@ -70,7 +73,7 @@ const getFeaturedWorkers = async (req, res) => {
   const client = await pool.connect();
   try {
     const result = await client.query(`
-      SELECT u.id, u.nombre, u.avatar_url, u.verificado,
+      SELECT u.id, u.nombre, u.avatar_url, u.verificado, u.telefono,
              wp.categoria, wp.colonia, wp.precio_visita,
              wp.calificacion_promedio, wp.total_resenas, wp.nivel_verificacion
       FROM users u

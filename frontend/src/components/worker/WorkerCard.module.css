@@ -29,6 +29,8 @@
 .info { flex: 1; min-width: 0; }
 .headerRow { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-1); }
 .name { font-size: var(--font-size-lg); font-weight: 700; color: var(--text-primary); }
+.favBtn { margin-left: auto; font-size: 1.1rem; line-height: 1; padding: 2px; border-radius: var(--border-radius-full); transition: transform 0.12s; }
+.favBtn:hover { transform: scale(1.2); }
 .categoria { font-size: var(--font-size-sm); color: var(--color-primary); font-weight: 500; margin-bottom: var(--space-2); }
 .ratingRow { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
 .ratingNum { font-weight: 700; font-size: var(--font-size-sm); }
