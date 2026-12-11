@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
+import { compressImageFile } from '../utils/compressImage.js';
 import { COLONIAS, CATEGORIAS } from '../services/helpers.js';
 import styles from './PublishJobPage.module.css';
 
@@ -22,8 +23,14 @@ export default function PublishJobPage() {
   const [montoEst, setMontoEst]     = useState(draft?.monto_estimado || '');
   const [urgencia, setUrgencia]     = useState(draft?.urgencia || 'programada');
   const [fecha, setFecha]           = useState('');
+  const [imagenes, setImagenes]     = useState([]);
+  const [urlInput, setUrlInput]     = useState('');
+  const [showUrlAdd, setShowUrlAdd] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState('');
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     api.get('/search/categories')
@@ -50,6 +57,47 @@ export default function PublishJobPage() {
     zona:   colonia   || '—',
     precio: resumenPrecio(),
     fecha: fecha ? new Date(fecha+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}) : '—',
+  };
+
+  const handlePhotoFiles = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setPhotoError('');
+    const slots = 4 - imagenes.length;
+    if (slots <= 0) return setPhotoError('Máximo 4 fotos por publicación.');
+
+    setUploadingPhoto(true);
+    try {
+      const uploadedUrls = [];
+      for (const f of files.slice(0, slots)) {
+        const compressed = await compressImageFile(f, { maxDim: 1200 });
+        const res = await api.upload(compressed, token);
+        uploadedUrls.push(res.url);
+      }
+      setImagenes((prev) => [...prev, ...uploadedUrls].slice(0, 4));
+    } catch (err) {
+      setPhotoError(err.message || 'Error al subir imagen');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleAddPhotoUrl = () => {
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    if (!/^https?:\/\//i.test(trimmed)) {
+      setPhotoError('La URL debe empezar con https:// o http://');
+      return;
+    }
+    if (imagenes.length >= 4) {
+      setPhotoError('Máximo 4 fotos por publicación.');
+      return;
+    }
+    setPhotoError('');
+    setImagenes((prev) => [...prev, trimmed].slice(0, 4));
+    setUrlInput('');
+    setShowUrlAdd(false);
   };
 
   const handleSubmit = async () => {
@@ -88,6 +136,7 @@ export default function PublishJobPage() {
         nivel_precio: nivelPrecio,
         urgencia,
         fecha_deseada: fecha || null,
+        imagenes,
       }, token);
       navigate('/cliente/dashboard');
     } catch (err) {
@@ -161,11 +210,65 @@ export default function PublishJobPage() {
               <span className={styles.charCount}>{descripcion.length}/500</span>
             </div>
             <div className="form-group" style={{marginTop:'var(--space-4)'}}>
-              <label className="form-label">Fotos del problema o área a trabajar</label>
-              <div className={styles.uploadArea}>
-                <span className={styles.uploadIcon}>📷</span>
-                <p className={styles.uploadSub}>La carga de fotos estará disponible pronto. Por ahora describe el trabajo con el mayor detalle posible.</p>
-              </div>
+              <label className="form-label">Fotos del problema o área a trabajar (opcional, máx. 4)</label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                style={{ display: 'none' }}
+                onChange={handlePhotoFiles}
+              />
+              {imagenes.length > 0 && (
+                <div className={styles.photoGrid}>
+                  {imagenes.map((imgUrl, idx) => (
+                    <div key={`${imgUrl}-${idx}`} className={styles.photoThumbWrap}>
+                      <img src={mediaUrl(imgUrl)} alt={`Foto ${idx + 1}`} className={styles.photoThumb} />
+                      <button
+                        type="button"
+                        aria-label="Quitar foto"
+                        className={styles.photoRemove}
+                        onClick={() => setImagenes((prev) => prev.filter((_, i) => i !== idx))}
+                      >✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {imagenes.length < 4 && (
+                <div className={styles.photoActions}>
+                  <button
+                    type="button"
+                    className={styles.uploadAreaBtn}
+                    disabled={uploadingPhoto}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <span>{uploadingPhoto ? '⏳' : '📷'}</span>
+                    <span>{uploadingPhoto ? 'Subiendo foto...' : 'Subir foto de galería / cámara'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => { setShowUrlAdd((v) => !v); setPhotoError(''); }}
+                  >
+                    🔗 {showUrlAdd ? 'Ocultar URL' : 'Pegar URL'}
+                  </button>
+                </div>
+              )}
+              {showUrlAdd && imagenes.length < 4 && (
+                <div className={styles.urlAddRow}>
+                  <input
+                    type="url"
+                    className="form-control"
+                    placeholder="https://ejemplo.com/foto.jpg"
+                    value={urlInput}
+                    onChange={(e) => setUrlInput(e.target.value)}
+                  />
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handleAddPhotoUrl}>
+                    Agregar
+                  </button>
+                </div>
+              )}
+              {photoError && <p className="error-msg" style={{ marginTop: 'var(--space-2)' }}>{photoError}</p>}
             </div>
           </section>
 

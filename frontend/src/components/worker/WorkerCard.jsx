@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { mediaUrl } from '../../services/api.js';
 import { waLink } from '../../services/helpers.js';
 import styles from './WorkerCard.module.css';
 
@@ -26,7 +27,7 @@ export default function WorkerCard({ worker, isFavorite, onToggleFavorite }) {
     <div className={styles.card}>
       <div className={styles.avatarWrap}>
         {avatar_url
-          ? <img src={avatar_url} alt={nombre} className={`avatar avatar-lg ${styles.avatar}`} />
+          ? <img src={mediaUrl(avatar_url)} alt={nombre} className={`avatar avatar-lg ${styles.avatar}`} />
           : <div className={`avatar avatar-lg ${styles.avatarFallback}`}>{nombre?.[0]}</div>
         }
         {disponible && <span className={styles.onlineDot} title="Disponible ahora" />}

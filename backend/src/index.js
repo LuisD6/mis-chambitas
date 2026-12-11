@@ -14,6 +14,7 @@ const chatRoutes = require('./routes/chat.routes');
 const verificationRoutes = require('./routes/verification.routes');
 const reportRoutes = require('./routes/report.routes');
 const adminRoutes = require('./routes/admin.routes');
+const mediaRoutes = require('./routes/media.routes');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -53,6 +54,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/verifications', verificationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/media', mediaRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -75,6 +77,9 @@ if (process.env.NODE_ENV === 'production') {
 
 // Manejador de errores global
 app.use((err, req, res, next) => {
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({ error: 'La imagen es demasiado grande (máximo 4 MB)' });
+  }
   if (err.code === '22P02') {
     return res.status(400).json({ error: 'Identificador inválido' });
   }

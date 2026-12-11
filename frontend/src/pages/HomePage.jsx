@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
 import styles from './HomePage.module.css';
 
 const CATEGORIES = [
@@ -165,7 +165,7 @@ export default function HomePage() {
               <div key={w.id} className={styles.featuredCard}>
                 <div className={styles.fcAvatarWrap}>
                   {w.avatar_url
-                    ? <img src={w.avatar_url} alt={w.nombre} className={`avatar avatar-lg ${styles.fcAvatar}`} />
+                    ? <img src={mediaUrl(w.avatar_url)} alt={w.nombre} className={`avatar avatar-lg ${styles.fcAvatar}`} />
                     : <div className={`avatar avatar-lg ${styles.fcAvatarFallback}`}>{w.nombre?.[0]}</div>
                   }
                 </div>

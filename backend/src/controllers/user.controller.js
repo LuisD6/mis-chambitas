@@ -103,12 +103,30 @@ const getClientProfile = async (req, res) => {
 
 // PUT /api/users/client/me — actualizar datos del cliente autenticado
 const updateClientProfile = async (req, res) => {
-  const { nombre, telefono, colonia } = req.body;
+  const { nombre, telefono, colonia, avatar_url } = req.body;
+  let hasAvatarUpdate = false;
+  let cleanAvatar = null;
+  if (avatar_url !== undefined) {
+    hasAvatarUpdate = true;
+    const raw = typeof avatar_url === 'string' ? avatar_url.trim() : '';
+    if (raw) {
+      if (!/^(https?:\/\/|\/api\/media\/)/i.test(raw)) {
+        return res.status(400).json({ error: 'La URL de la foto de perfil no es válida' });
+      }
+      cleanAvatar = raw.slice(0, 500);
+    }
+  }
+
   const client = await pool.connect();
   try {
     await client.query(
-      `UPDATE users SET nombre = COALESCE($1, nombre), telefono = COALESCE($2, telefono), updated_at = NOW() WHERE id = $3`,
-      [nombre || null, telefono || null, req.user.id]
+      `UPDATE users SET
+         nombre = COALESCE($1, nombre),
+         telefono = COALESCE($2, telefono),
+         avatar_url = CASE WHEN $3 THEN $4 ELSE avatar_url END,
+         updated_at = NOW()
+       WHERE id = $5`,
+      [nombre || null, telefono || null, hasAvatarUpdate, cleanAvatar, req.user.id]
     );
     await client.query(
       `UPDATE client_profiles SET colonia = COALESCE($1, colonia) WHERE user_id = $2`,

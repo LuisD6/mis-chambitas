@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import ReviewModal from '../components/ReviewModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
 import { waLink, budgetLabel, timeSince } from '../services/helpers.js';
 import styles from './JobDetailPage.module.css';
 
@@ -97,6 +97,21 @@ export default function JobDetailPage() {
               Publicado hace {timeSince(job.created_at)} · {job.postulaciones || aplicaciones.length} postulaciones
             </p>
             <p className={styles.desc}>{job.descripcion}</p>
+            {Array.isArray(job.imagenes) && job.imagenes.length > 0 && (
+              <div className={styles.jobPhotos}>
+                {job.imagenes.map((img, idx) => (
+                  <a
+                    key={`${img}-${idx}`}
+                    href={mediaUrl(img)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={styles.jobPhotoLink}
+                  >
+                    <img src={mediaUrl(img)} alt={`${job.titulo} foto ${idx + 1}`} className={styles.jobPhoto} />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
           <div className={styles.budgetBox}>
             <span className={styles.budgetLabel}>Presupuesto</span>
@@ -156,7 +171,7 @@ export default function JobDetailPage() {
             {aplicaciones.map(a => (
               <div key={a.id} className={`${styles.applicant} ${a.estado === 'aceptada' ? styles.applicantAccepted : ''} ${a.estado === 'rechazada' ? styles.applicantRejected : ''}`}>
                 <div className={`avatar avatar-md ${styles.appAvatar}`}>
-                  {a.worker_avatar ? <img src={a.worker_avatar} alt={a.worker_nombre} className="avatar avatar-md" /> : a.worker_nombre?.[0]}
+                  {a.worker_avatar ? <img src={mediaUrl(a.worker_avatar)} alt={a.worker_nombre} className="avatar avatar-md" /> : a.worker_nombre?.[0]}
                 </div>
                 <div className={styles.appInfo}>
                   <div className={styles.appNameRow}>

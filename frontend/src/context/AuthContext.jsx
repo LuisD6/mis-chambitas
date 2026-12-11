@@ -31,8 +31,12 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const updateUser = (partial) => {
+    setUser((prev) => (prev ? { ...prev, ...partial } : prev));
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout, isAuth: !!user }}>
+    <AuthContext.Provider value={{ user, token, loading, login, logout, updateUser, isAuth: !!user }}>
       {children}
     </AuthContext.Provider>
   );

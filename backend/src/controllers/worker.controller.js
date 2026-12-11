@@ -93,22 +93,39 @@ const getMyProfile = async (req, res) => {
   });
 };
 
+const IMAGE_URL_REGEX = /^(https?:\/\/|\/api\/media\/)/i;
+
 // PUT /api/workers/me/profile — actualizar datos personales + perfil de trabajador
 const updateMyProfile = async (req, res) => {
   const {
-    nombre, telefono, categoria, especialidades,
+    nombre, telefono, avatar_url, categoria, especialidades,
     descripcion, colonia, municipio, radio_km, disponible,
     precio_visita, precio_hora, anios_experiencia
   } = req.body;
+
+  let hasAvatarUpdate = false;
+  let cleanAvatar = null;
+  if (avatar_url !== undefined) {
+    hasAvatarUpdate = true;
+    const raw = typeof avatar_url === 'string' ? avatar_url.trim() : '';
+    if (raw) {
+      if (!IMAGE_URL_REGEX.test(raw)) {
+        return res.status(400).json({ error: 'La URL de la foto de perfil no es válida' });
+      }
+      cleanAvatar = raw.slice(0, 500);
+    }
+  }
+
   const client = await pool.connect();
   try {
     await client.query(
       `UPDATE users SET
         nombre = COALESCE($1, nombre),
         telefono = COALESCE($2, telefono),
+        avatar_url = CASE WHEN $3 THEN $4 ELSE avatar_url END,
         updated_at = NOW()
-       WHERE id = $3`,
-      [nombre, telefono, req.user.id]
+       WHERE id = $5`,
+      [nombre, telefono, hasAvatarUpdate, cleanAvatar, req.user.id]
     );
     await client.query(
       `UPDATE worker_profiles SET
@@ -208,10 +225,14 @@ const deleteMyAccount = async (req, res) => {
   }
 };
 
-// POST /api/workers/me/evidences — agregar evidencia (portafolio) por URL
+// POST /api/workers/me/evidences — agregar evidencia (portafolio) por URL o /api/media
 const addEvidence = async (req, res) => {
   const { titulo, descripcion, imagen_url, categoria } = req.body;
-  if (!imagen_url) return res.status(400).json({ error: 'La URL de la imagen es requerida' });
+  const cleanImg = typeof imagen_url === 'string' ? imagen_url.trim() : '';
+  if (!cleanImg) return res.status(400).json({ error: 'La imagen es requerida' });
+  if (!IMAGE_URL_REGEX.test(cleanImg)) {
+    return res.status(400).json({ error: 'La URL de la imagen debe ser http(s) o subida desde la app' });
+  }
 
   const client = await pool.connect();
   try {
@@ -221,7 +242,7 @@ const addEvidence = async (req, res) => {
     const result = await client.query(`
       INSERT INTO evidences (worker_id, titulo, descripcion, imagen_url, categoria)
       VALUES ($1, $2, $3, $4, $5) RETURNING *
-    `, [wp.rows[0].id, titulo || null, descripcion || null, imagen_url, categoria || wp.rows[0].categoria]);
+    `, [wp.rows[0].id, titulo || null, descripcion || null, cleanImg.slice(0, 500), categoria || wp.rows[0].categoria]);
 
     res.status(201).json(result.rows[0]);
   } finally {

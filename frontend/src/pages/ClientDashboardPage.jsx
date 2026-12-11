@@ -5,7 +5,8 @@ import ReviewModal from '../components/ReviewModal.jsx';
 import Modal from '../components/Modal.jsx';
 import VerificationModal from '../components/VerificationModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
+import ImagePicker from '../components/ImagePicker.jsx';
 import { waLink, COLONIAS, budgetLabel } from '../services/helpers.js';
 import styles from './ClientDashboardPage.module.css';
 
@@ -27,7 +28,7 @@ const ESTADO_LABEL = {
 };
 
 export default function ClientDashboardPage() {
-  const { user, token, logout } = useAuth();
+  const { user, token, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const seccionParam = searchParams.get('seccion') || 'inicio';
@@ -49,7 +50,7 @@ export default function ClientDashboardPage() {
   const [modal, setModal] = useState(null); // 'edit' | 'password' | 'verify'
   const [verifs, setVerifs] = useState([]);
   const [toast, setToast] = useState(null);
-  const [formInfo, setFormInfo] = useState({ nombre: '', telefono: '', colonia: '' });
+  const [formInfo, setFormInfo] = useState({ nombre: '', telefono: '', colonia: '', avatar_url: '' });
   const [formPwd, setFormPwd] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
 
   const load = useCallback(() => {
@@ -79,7 +80,12 @@ export default function ClientDashboardPage() {
   };
 
   const openEdit = () => {
-    setFormInfo({ nombre: perfil.nombre || '', telefono: perfil.telefono || '', colonia: perfil.colonia || '' });
+    setFormInfo({
+      nombre: perfil.nombre || '',
+      telefono: perfil.telefono || '',
+      colonia: perfil.colonia || '',
+      avatar_url: perfil.avatar_url || '',
+    });
     setModal('edit');
   };
   const saveInfo = async (e) => {
@@ -87,6 +93,7 @@ export default function ClientDashboardPage() {
     try {
       const res = await api.put('/users/client/me', formInfo, token);
       setData(prev => ({ ...prev, perfil: { ...prev.perfil, ...res.perfil } }));
+      updateUser({ nombre: res.perfil.nombre, avatar_url: res.perfil.avatar_url });
       setModal(null); setToast('Información actualizada');
     } catch (err) { alert(err.message); } finally { setBusy(false); }
   };
@@ -157,7 +164,7 @@ export default function ClientDashboardPage() {
           {postulacionesRecientes.map(p => (
             <div key={p.id} className={styles.postulItem}>
               <Link to={`/trabajador/${p.worker_id}`} className={`avatar avatar-md ${styles.postulAvatar}`}>
-                {p.worker_avatar ? <img src={p.worker_avatar} alt={p.worker_nombre} className="avatar avatar-md" /> : p.worker_nombre?.[0]}
+                {p.worker_avatar ? <img src={mediaUrl(p.worker_avatar)} alt={p.worker_nombre} className="avatar avatar-md" /> : p.worker_nombre?.[0]}
               </Link>
               <div className={styles.postulInfo}>
                 <strong>{p.worker_nombre}</strong>
@@ -185,7 +192,7 @@ export default function ClientDashboardPage() {
           <div key={f.id} className={styles.favItem}>
             <button className={styles.favRemove} title="Quitar de favoritos" disabled={busy} onClick={() => removeFavorite(f.id)}>❤️</button>
             <Link to={`/trabajador/${f.id}`} className={`avatar avatar-sm ${styles.favAvatar}`}>
-              {f.avatar_url ? <img src={f.avatar_url} alt={f.nombre} className="avatar avatar-sm" /> : f.nombre?.[0]}
+              {f.avatar_url ? <img src={mediaUrl(f.avatar_url)} alt={f.nombre} className="avatar avatar-sm" /> : f.nombre?.[0]}
             </Link>
             <div className={styles.favInfo}>
               <strong>{f.nombre}</strong>
@@ -223,7 +230,12 @@ export default function ClientDashboardPage() {
         <button className={styles.seeAll} onClick={openEdit}>Editar</button>
       </div>
       <div className={styles.infoCard}>
-        <div className={`avatar avatar-xl ${styles.infoAvatar}`}>{perfil.nombre?.[0] || user?.nombre?.[0]}</div>
+        <div className={`avatar avatar-xl ${styles.infoAvatar}`} style={{ overflow: 'hidden' }}>
+          {perfil.avatar_url
+            ? <img src={mediaUrl(perfil.avatar_url)} alt={perfil.nombre || user?.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            : (perfil.nombre?.[0] || user?.nombre?.[0])}
+        </div>
+        <button type="button" className="btn btn-outline btn-sm" onClick={openEdit}>📷 Cambiar foto</button>
         <strong>{perfil.nombre || user?.nombre}</strong>
         <span className={styles.memberSince}>Cliente</span>
         <div className={styles.infoRow}><span>📞</span> <span>{perfil.telefono || 'Sin teléfono'}</span></div>
@@ -324,7 +336,11 @@ export default function ClientDashboardPage() {
             </div>
             <div className={styles.headerActions}>
               <div className={styles.userChip}>
-                <div className={`avatar avatar-md ${styles.userAvatar}`}>{perfil.nombre?.[0] || user?.nombre?.[0]}</div>
+                <div className={`avatar avatar-md ${styles.userAvatar}`} style={{ overflow: 'hidden' }}>
+                  {perfil.avatar_url
+                    ? <img src={mediaUrl(perfil.avatar_url)} alt={perfil.nombre || user?.nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : (perfil.nombre?.[0] || user?.nombre?.[0])}
+                </div>
                 <div><strong>{perfil.nombre || user?.nombre}</strong><span>Cliente</span></div>
               </div>
               <Link to="/cliente/publicar" className="btn btn-primary btn-sm">+ Publicar Nueva Chamba</Link>
@@ -378,6 +394,14 @@ export default function ClientDashboardPage() {
       {modal === 'edit' && (
         <Modal title="Editar información" onClose={() => setModal(null)}>
           <form onSubmit={saveInfo} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+            <ImagePicker
+              variant="avatar"
+              label="Foto de perfil"
+              value={formInfo.avatar_url || ''}
+              onChange={url => setFormInfo(p => ({ ...p, avatar_url: url }))}
+              token={token}
+              hint="Sube una foto desde tu celular o pega una URL."
+            />
             <div className="form-group"><label className="form-label">Nombre completo</label>
               <input className="form-control" value={formInfo.nombre} onChange={e => setFormInfo(p => ({ ...p, nombre: e.target.value }))} required /></div>
             <div className="form-group"><label className="form-label">Teléfono (WhatsApp)</label>

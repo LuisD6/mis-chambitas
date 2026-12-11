@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
+import ImagePicker from './ImagePicker.jsx';
 import api from '../services/api.js';
 
 export default function VerificationModal({ token, onClose, onSuccess }) {
@@ -13,7 +14,7 @@ export default function VerificationModal({ token, onClose, onSuccess }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!frontUrl.trim()) {
-      setError('Ingresa la URL de tu documento frontal.');
+      setError('Sube la foto frontal de tu documento o pega su URL.');
       return;
     }
     setError('');
@@ -59,27 +60,21 @@ export default function VerificationModal({ token, onClose, onSuccess }) {
             onChange={(e) => setNumDoc(e.target.value)}
           />
         </div>
-        <div className="form-group">
-          <label className="form-label">URL de foto frontal *</label>
-          <input
-            type="url"
-            className="form-control"
-            required
-            placeholder="https://..."
-            value={frontUrl}
-            onChange={(e) => setFrontUrl(e.target.value)}
-          />
-        </div>
-        <div className="form-group">
-          <label className="form-label">URL de foto reverso (opcional)</label>
-          <input
-            type="url"
-            className="form-control"
-            placeholder="https://..."
-            value={backUrl}
-            onChange={(e) => setBackUrl(e.target.value)}
-          />
-        </div>
+        <ImagePicker
+          variant="photo"
+          label="Foto frontal del documento *"
+          value={frontUrl}
+          onChange={setFrontUrl}
+          token={token}
+          hint="Toma foto o sube desde tu galería (o pega una URL)."
+        />
+        <ImagePicker
+          variant="photo"
+          label="Foto reverso (opcional)"
+          value={backUrl}
+          onChange={setBackUrl}
+        token={token}
+        />
         {error && <p className="error-msg">{error}</p>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)' }}>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>

@@ -166,6 +166,16 @@ CREATE TABLE IF NOT EXISTS user_reports (
   resolved_at   TIMESTAMPTZ
 );
 
+-- Imágenes subidas desde dispositivo (persistentes en PostgreSQL)
+CREATE TABLE IF NOT EXISTS media_files (
+  id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id    UUID REFERENCES users(id) ON DELETE SET NULL,
+  mime_type  VARCHAR(50) NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  data       BYTEA NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Índices para búsquedas frecuentes
 CREATE INDEX IF NOT EXISTS idx_jobs_estado ON jobs(estado);
 CREATE INDEX IF NOT EXISTS idx_jobs_categoria ON jobs(categoria);
@@ -178,6 +188,7 @@ CREATE INDEX IF NOT EXISTS idx_reviews_receptor ON reviews(receptor_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_job_autor ON reviews(job_id, autor_id);
 CREATE INDEX IF NOT EXISTS idx_verifications_estado ON identity_verifications(estado);
 CREATE INDEX IF NOT EXISTS idx_reports_estado ON user_reports(estado);
+CREATE INDEX IF NOT EXISTS idx_media_files_user ON media_files(user_id);
 
 ALTER TABLE jobs DROP CONSTRAINT IF EXISTS jobs_nivel_precio_check;
 ALTER TABLE jobs ADD CONSTRAINT jobs_nivel_precio_check

@@ -118,7 +118,7 @@ const createJob = async (req, res) => {
   const pMin = toNullableNum(presupuesto_min);
   const pMax = toNullableNum(presupuesto_max);
   const cleanImages = Array.isArray(imagenes)
-    ? imagenes.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u.trim())).slice(0, 5)
+    ? imagenes.filter((u) => typeof u === 'string' && /^(https?:\/\/|\/api\/media\/)/i.test(u.trim())).slice(0, 5)
     : null;
   const client = await pool.connect();
   try {

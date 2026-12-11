@@ -4,7 +4,8 @@ import Navbar from '../components/layout/Navbar.jsx';
 import ReviewModal from '../components/ReviewModal.jsx';
 import VerificationModal from '../components/VerificationModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
+import ImagePicker from '../components/ImagePicker.jsx';
 import { budgetLabel, CATEGORIAS as CATEGORIAS_DEFAULT } from '../services/helpers.js';
 import styles from './WorkerMyProfilePage.module.css';
 
@@ -49,7 +50,7 @@ function Toast({ msg, type, onDone }) {
 }
 
 export default function WorkerMyProfilePage() {
-  const { user, token, logout } = useAuth();
+  const { user, token, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const seccionParam = searchParams.get('seccion') || 'perfil';
@@ -94,7 +95,13 @@ export default function WorkerMyProfilePage() {
     api.get('/workers/me/profile', token)
       .then(d => {
         setData(d);
-        setFormPersonal({ nombre: d.nombre, telefono: d.telefono, colonia: d.colonia, municipio: d.municipio });
+        setFormPersonal({
+          nombre: d.nombre,
+          telefono: d.telefono,
+          colonia: d.colonia,
+          municipio: d.municipio,
+          avatar_url: d.avatar_url ?? '',
+        });
         setFormOficio({
           categoria: d.categoria ?? '',
           especialidades: d.especialidades ?? [],
@@ -127,6 +134,7 @@ export default function WorkerMyProfilePage() {
     try {
       const result = await api.put('/workers/me/profile', formPersonal, token);
       setData(prev => ({ ...prev, ...result.perfil }));
+      updateUser({ nombre: result.perfil.nombre, avatar_url: result.perfil.avatar_url });
       setModal(null);
       showToast('Información personal actualizada');
     } catch (e) { showToast(e.message, 'error'); }
@@ -191,7 +199,7 @@ export default function WorkerMyProfilePage() {
   /* ── Evidencias: agregar (por URL) y eliminar ── */
   const handleAddEvidence = async (e) => {
     e.preventDefault();
-    if (!formEvidence.imagen_url) return showToast('La URL de la imagen es requerida', 'error');
+    if (!formEvidence.imagen_url) return showToast('Sube una foto o pega la URL de la imagen', 'error');
     setSaving(true);
     try {
       const ev = await api.post('/workers/me/evidences', formEvidence, token);
@@ -311,7 +319,11 @@ export default function WorkerMyProfilePage() {
             </div>
             <div className={styles.headerRight}>
               <div className={styles.userChip}>
-                <div className={`avatar avatar-md ${styles.userAvatar}`}>{nombre?.[0] || user?.nombre?.[0]}</div>
+                <div className={`avatar avatar-md ${styles.userAvatar}`} style={{ overflow: 'hidden' }}>
+                  {rd.avatar_url
+                    ? <img src={mediaUrl(rd.avatar_url)} alt={nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : (nombre?.[0] || user?.nombre?.[0])}
+                </div>
                 <div>
                   <strong>{nombre || user?.nombre}</strong>
                   <span>{categoria || 'Trabajador'}</span>
@@ -385,8 +397,18 @@ export default function WorkerMyProfilePage() {
                   <button className={styles.editBtn} onClick={() => setModal('personal')}>✏️ Editar</button>
                 </div>
                 <div className={styles.infoForm}>
-                  <div className={`avatar avatar-xl ${styles.profileAvatar}`}>
-                    {nombre?.[0] || user?.nombre?.[0]}
+                  <div className={`avatar avatar-xl ${styles.profileAvatar}`} style={{ overflow: 'hidden' }}>
+                    {rd.avatar_url
+                      ? <img src={mediaUrl(rd.avatar_url)} alt={nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      : (nombre?.[0] || user?.nombre?.[0])}
+                  </div>
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setModal('personal')}>
+                      📷 Cambiar foto
+                    </button>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => setModal('evidence')}>
+                      ⭐ + Subir trabajo destacado
+                    </button>
                   </div>
                   <div className={styles.infoFields}>
                     <div className={styles.infoField}>
@@ -548,21 +570,21 @@ export default function WorkerMyProfilePage() {
             </div>
           )}
 
-          {/* ══════════════ SECCIÓN: EVIDENCIAS ══════════════ */}
+          {/* ══════════════ SECCIÓN: EVIDENCIAS / TRABAJOS DESTACADOS ══════════════ */}
           {activeMenu === 'evidencias' && (
             <div className={styles.card}>
               <div className={styles.cardHeader}>
-                <h2>Portafolio de Evidencias</h2>
-                <button className="btn btn-primary btn-sm" onClick={() => setModal('evidence')}>+ Subir evidencia</button>
+                <h2>Trabajos Destacados y Evidencias</h2>
+                <button className="btn btn-primary btn-sm" onClick={() => setModal('evidence')}>+ Subir trabajo</button>
               </div>
               <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--text-secondary)', marginBottom: 'var(--space-5)' }}>
-                Muestra fotos de tus trabajos realizados para generar más confianza en los clientes.
+                Sube fotos desde tu galería o por URL de tus mejores trabajos para mostrarlos en tu perfil público.
               </p>
               {evidencias.length > 0 ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
                   {evidencias.map(ev => (
                     <div key={ev.id} style={{ position: 'relative', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-                      <img src={ev.imagen_url} alt={ev.titulo} style={{ width: '100%', height: '150px', objectFit: 'cover' }} />
+                      <img src={mediaUrl(ev.imagen_url)} alt={ev.titulo} style={{ width: '100%', height: '150px', objectFit: 'cover' }} />
                       <button
                         onClick={() => handleDeleteEvidence(ev.id)}
                         title="Eliminar evidencia"
@@ -786,6 +808,14 @@ export default function WorkerMyProfilePage() {
       {modal === 'personal' && (
         <Modal title="Editar Información Personal" onClose={() => setModal(null)}>
           <form onSubmit={handleSavePersonal} className={styles.modalForm}>
+            <ImagePicker
+              variant="avatar"
+              label="Foto de perfil"
+              value={formPersonal.avatar_url || ''}
+              onChange={url => setFormPersonal(p => ({ ...p, avatar_url: url }))}
+              token={token}
+              hint="Elige una foto de tu galería o pega una URL."
+            />
             <div className={styles.formGroup}>
               <label>Nombre completo *</label>
               <input
@@ -961,26 +991,20 @@ export default function WorkerMyProfilePage() {
         </Modal>
       )}
 
-      {/* Modal: Subir evidencia (por URL) */}
+      {/* Modal: Subir trabajo destacado / evidencia (galería o URL) */}
       {modal === 'evidence' && (
-        <Modal title="Subir Evidencia" onClose={() => setModal(null)}>
+        <Modal title="Subir Trabajo Destacado / Evidencia" onClose={() => setModal(null)}>
           <form onSubmit={handleAddEvidence} className={styles.modalForm}>
+            <ImagePicker
+              variant="photo"
+              label="Foto del trabajo *"
+              value={formEvidence.imagen_url}
+              onChange={url => setFormEvidence(p => ({ ...p, imagen_url: url }))}
+              token={token}
+              hint="Elige una foto desde tu dispositivo (estilo Facebook) o pega un enlace."
+            />
             <div className={styles.formGroup}>
-              <label>URL de la imagen *</label>
-              <input
-                type="url" className="input" required placeholder="https://..."
-                value={formEvidence.imagen_url}
-                onChange={e => setFormEvidence(p => ({ ...p, imagen_url: e.target.value }))}
-              />
-              <small style={{ color: 'var(--text-muted)' }}>Pega el enlace de una foto de tu trabajo (ej. de Imgur o Google Fotos).</small>
-            </div>
-            {formEvidence.imagen_url && (
-              <img src={formEvidence.imagen_url} alt="Vista previa"
-                style={{ width: '100%', height: 160, objectFit: 'cover', borderRadius: 'var(--border-radius)' }}
-                onError={e => { e.currentTarget.style.display = 'none'; }} />
-            )}
-            <div className={styles.formGroup}>
-              <label>Título</label>
+              <label>Título del trabajo</label>
               <input
                 type="text" className="input" placeholder="Ej. Instalación de centro de carga"
                 value={formEvidence.titulo}
@@ -988,9 +1012,21 @@ export default function WorkerMyProfilePage() {
               />
             </div>
             <div className={styles.formGroup}>
+              <label>Categoría (opcional)</label>
+              <select
+                className="input"
+                value={formEvidence.categoria}
+                onChange={e => setFormEvidence(p => ({ ...p, categoria: e.target.value }))}
+              >
+                <option value="">Usar mi categoría principal ({categoria || 'General'})</option>
+                {categorias.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div className={styles.formGroup}>
               <label>Descripción</label>
               <textarea
                 className="input" rows="3" style={{ resize: 'vertical' }}
+                placeholder="Cuenta brevemente qué realizaste..."
                 value={formEvidence.descripcion}
                 onChange={e => setFormEvidence(p => ({ ...p, descripcion: e.target.value }))}
               />
@@ -998,7 +1034,7 @@ export default function WorkerMyProfilePage() {
             <div className={styles.modalActions}>
               <button type="button" className="btn btn-ghost" onClick={() => setModal(null)}>Cancelar</button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'Subiendo...' : '📷 Subir evidencia'}
+                {saving ? 'Subiendo...' : '📷 Publicar trabajo destacado'}
               </button>
             </div>
           </form>

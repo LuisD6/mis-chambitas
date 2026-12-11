@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
 import { COLONIAS as COLONIAS_TLAPA, CATEGORIAS, budgetLabel, timeSince as since } from '../services/helpers.js';
 import styles from './SearchJobsPage.module.css';
 
@@ -19,7 +19,7 @@ function JobCard({ job, onApply, applied }) {
   return (
     <div className={styles.jobCard}>
       {job.imagenes?.[0] && (
-        <img src={job.imagenes[0]} alt={job.titulo} className={styles.jobImg} />
+        <img src={mediaUrl(job.imagenes[0])} alt={job.titulo} className={styles.jobImg} />
       )}
       <div className={styles.jobBody}>
         <div className={styles.jobTopRow}>

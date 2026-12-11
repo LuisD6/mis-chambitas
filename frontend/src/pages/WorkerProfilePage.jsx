@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import ReportModal from '../components/ReportModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
 import { waLink, telLink } from '../services/helpers.js';
 import styles from './WorkerProfilePage.module.css';
 
@@ -94,7 +94,7 @@ export default function WorkerProfilePage() {
             <div className={styles.profileHeader}>
               <div className={styles.avatarWrap}>
                 {avatar_url
-                  ? <img src={avatar_url} alt={nombre} className={`avatar avatar-2xl ${styles.avatar}`} />
+                  ? <img src={mediaUrl(avatar_url)} alt={nombre} className={`avatar avatar-2xl ${styles.avatar}`} />
                   : <div className={`avatar avatar-2xl ${styles.avatarFallback}`}>{nombre?.[0]}</div>
                 }
               </div>
@@ -133,9 +133,9 @@ export default function WorkerProfilePage() {
                   <h2 className={styles.sectionTitle}>Galería de Evidencias</h2>
                 </div>
                 <div className={styles.gallery}>
-                  {evidencias.slice(0, 5).map(ev => (
+                  {evidencias.slice(0, 12).map(ev => (
                     <div key={ev.id} className={styles.galleryItem}>
-                      <img src={ev.imagen_url} alt={ev.titulo} />
+                      <img src={mediaUrl(ev.imagen_url)} alt={ev.titulo} />
                       <div className={styles.galleryOverlay}>
                         <span>{ev.categoria}</span>
                       </div>

@@ -23,6 +23,25 @@
 .title { font-size: var(--font-size-2xl); font-weight: 800; margin-bottom: var(--space-2); }
 .meta { color: var(--text-muted); font-size: var(--font-size-sm); margin-bottom: var(--space-4); }
 .desc { color: var(--text-secondary); line-height: 1.7; white-space: pre-wrap; }
+.jobPhotos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.jobPhotoLink {
+  display: block;
+  border-radius: var(--border-radius);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  aspect-ratio: 4 / 3;
+}
+.jobPhoto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 
 .budgetBox {
   flex-shrink: 0;

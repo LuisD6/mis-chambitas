@@ -331,3 +331,74 @@ test('Chat IA: status, validación y respuestas SSE con tarjetas reales', async 
   assert.ok(sseDraft.events.some((e) => e.type === 'cards' && e.kind === 'draft' && e.data.categoria === 'Plomería'));
   assert.ok(sseDraft.events.some((e) => e.type === 'done'));
 });
+
+test('Media upload persistente en PostgreSQL (/api/media) y uso en avatar, evidencias y chambas', async () => {
+  const clientLogin = await apiReq('POST', '/api/auth/login', { email: 'carlos@test.com', password: 'Test1234!' });
+  assert.equal(clientLogin.status, 200);
+  const cToken = clientLogin.data.token;
+
+  const workerLogin = await apiReq('POST', '/api/auth/login', { email: 'juan@test.com', password: 'Test1234!' });
+  assert.equal(workerLogin.status, 200);
+  const wToken = workerLogin.data.token;
+
+  // PNG mínimo 1x1 válido
+  const pngBytes = Buffer.from(
+    '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
+    'hex'
+  );
+
+  // Sin auth debe rechazar con 401
+  const fdUnauth = new FormData();
+  fdUnauth.append('file', new Blob([pngBytes], { type: 'image/png' }), 'test.png');
+  const unauthRes = await fetch(`${baseUrl}/api/media/upload`, { method: 'POST', body: fdUnauth });
+  assert.equal(unauthRes.status, 401);
+
+  // Subida válida autenticada
+  const fd = new FormData();
+  fd.append('file', new Blob([pngBytes], { type: 'image/png' }), 'trabajo.png');
+  const upRes = await fetch(`${baseUrl}/api/media/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${wToken}` },
+    body: fd,
+  });
+  assert.equal(upRes.status, 201);
+  const upData = await upRes.json();
+  assert.ok(upData.url.startsWith('/api/media/'));
+
+  // Servir binario con Content-Type correcto
+  const imgRes = await fetch(`${baseUrl}${upData.url}`);
+  assert.equal(imgRes.status, 200);
+  assert.equal(imgRes.headers.get('content-type'), 'image/png');
+  const imgBuf = Buffer.from(await imgRes.arrayBuffer());
+  assert.equal(imgBuf.length, pngBytes.length);
+
+  // Usar en avatar de trabajador y evidencia destacada
+  const updW = await apiReq('PUT', '/api/workers/me/profile', { avatar_url: upData.url }, wToken);
+  assert.equal(updW.status, 200);
+  assert.equal(updW.data.perfil.avatar_url, upData.url);
+
+  const evRes = await apiReq('POST', '/api/workers/me/evidences', {
+    titulo: 'Trabajo destacado test API',
+    descripcion: 'Foto subida desde test',
+    imagen_url: upData.url,
+  }, wToken);
+  assert.equal(evRes.status, 201);
+  assert.equal(evRes.data.imagen_url, upData.url);
+
+  // Usar en avatar de cliente y en fotos al publicar chamba
+  const updC = await apiReq('PUT', '/api/users/client/me', { avatar_url: upData.url }, cToken);
+  assert.equal(updC.status, 200);
+  assert.equal(updC.data.perfil.avatar_url, upData.url);
+
+  const jobWithPhoto = await apiReq('POST', '/api/jobs', {
+    titulo: 'Chamba con foto desde galería',
+    descripcion: 'Prueba de imagen adjunta.',
+    categoria: 'Electricidad',
+    colonia: 'Centro',
+    nivel_precio: 'cotizar',
+    urgencia: 'esta_semana',
+    imagenes: [upData.url],
+  }, cToken);
+  assert.equal(jobWithPhoto.status, 201);
+  assert.deepEqual(jobWithPhoto.data.imagenes, [upData.url]);
+});

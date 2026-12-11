@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import Modal from '../components/Modal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
 import styles from './AdminDashboardPage.module.css';
 
 export default function AdminDashboardPage() {
@@ -243,9 +243,9 @@ export default function AdminDashboardPage() {
                           <strong>{v.usuario_nombre} <span className="badge badge-primary">{v.usuario_rol}</span></strong>
                           <span>{v.usuario_email} · {v.tipo_documento} {v.numero_documento ? `(${v.numero_documento})` : ''}</span>
                           <div className={styles.docLinks}>
-                            <a href={v.documento_frontal_url} target="_blank" rel="noreferrer">📄 Ver documento frontal</a>
+                            <a href={mediaUrl(v.documento_frontal_url)} target="_blank" rel="noreferrer">📄 Ver documento frontal</a>
                             {v.documento_posterior_url && (
-                              <a href={v.documento_posterior_url} target="_blank" rel="noreferrer">📄 Ver reverso</a>
+                              <a href={mediaUrl(v.documento_posterior_url)} target="_blank" rel="noreferrer">📄 Ver reverso</a>
                             )}
                           </div>
                           {v.observaciones && <small>Observaciones: {v.observaciones}</small>}
@@ -474,9 +474,9 @@ export default function AdminDashboardPage() {
         <Modal title={`Verificar a ${reviewModal.item.usuario_nombre}`} onClose={() => setReviewModal(null)}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
             <div className={styles.docLinks}>
-              <a href={reviewModal.item.documento_frontal_url} target="_blank" rel="noreferrer">📄 Abrir documento frontal</a>
+              <a href={mediaUrl(reviewModal.item.documento_frontal_url)} target="_blank" rel="noreferrer">📄 Abrir documento frontal</a>
               {reviewModal.item.documento_posterior_url && (
-                <a href={reviewModal.item.documento_posterior_url} target="_blank" rel="noreferrer">📄 Abrir reverso</a>
+                <a href={mediaUrl(reviewModal.item.documento_posterior_url)} target="_blank" rel="noreferrer">📄 Abrir reverso</a>
               )}
             </div>
             <div className="form-group">

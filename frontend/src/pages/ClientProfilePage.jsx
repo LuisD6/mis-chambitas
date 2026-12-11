@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar.jsx';
 import ReportModal from '../components/ReportModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import api from '../services/api.js';
+import api, { mediaUrl } from '../services/api.js';
 import styles from './ClientProfilePage.module.css';
 
 function Stars({ value=0 }) {
@@ -55,7 +55,11 @@ export default function ClientProfilePage() {
         {/* Header del perfil */}
         <div className={styles.profileCard}>
           <div className={styles.profileLeft}>
-            <div className={`avatar avatar-2xl ${styles.avatar}`}>{nombre?.[0]}</div>
+            <div className={`avatar avatar-2xl ${styles.avatar}`} style={{ overflow: 'hidden' }}>
+              {avatar_url
+                ? <img src={mediaUrl(avatar_url)} alt={nombre} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : nombre?.[0]}
+            </div>
             <div className={styles.profileInfo}>
               <h1 className={styles.name}>{nombre}</h1>
               {verificado && <span className="badge badge-success">✓ Cliente verificado</span>}
