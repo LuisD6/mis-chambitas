@@ -297,7 +297,7 @@
 @media (max-width: 768px) {
   .fab {
     right: 14px;
-    bottom: calc(74px + env(safe-area-inset-bottom));
+    bottom: calc(80px + env(safe-area-inset-bottom));
     width: 52px;
     height: 52px;
   }

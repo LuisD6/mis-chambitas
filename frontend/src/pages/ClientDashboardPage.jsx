@@ -6,7 +6,7 @@ import Modal from '../components/Modal.jsx';
 import VerificationModal from '../components/VerificationModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
-import { waLink, COLONIAS } from '../services/helpers.js';
+import { waLink, COLONIAS, budgetLabel } from '../services/helpers.js';
 import styles from './ClientDashboardPage.module.css';
 
 function Stars({ value = 0 }) {
@@ -29,10 +29,21 @@ const ESTADO_LABEL = {
 export default function ClientDashboardPage() {
   const { user, token, logout } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const seccionParam = searchParams.get('seccion') || 'inicio';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeMenu, setActiveMenu] = useState(searchParams.get('seccion') || 'inicio');
+  const [activeMenu, setActiveMenu] = useState(seccionParam);
+
+  useEffect(() => {
+    setActiveMenu(seccionParam);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [seccionParam]);
+
+  const selectMenu = (id) => {
+    setActiveMenu(id);
+    setSearchParams(id === 'inicio' ? {} : { seccion: id }, { replace: true });
+  };
   const [busy, setBusy] = useState(false);
   const [reviewFor, setReviewFor] = useState(null);
   const [modal, setModal] = useState(null); // 'edit' | 'password' | 'verify'
@@ -128,7 +139,7 @@ export default function ClientDashboardPage() {
                 </div>
               </div>
               <div className={styles.solicRight}>
-                {s.presupuesto_min && <strong>${Number(s.presupuesto_min).toLocaleString('es-MX')}</strong>}
+                <strong>{budgetLabel(s)}</strong>
                 <Link to={`/trabajo/${s.id}`} className="btn btn-outline btn-sm">Gestionar →</Link>
               </div>
             </div>
@@ -292,7 +303,7 @@ export default function ClientDashboardPage() {
         <aside className={styles.sidebar}>
           <div className={styles.sidebarMenu}>
             {menuItems.map(item => (
-              <button key={item.id} className={`${styles.menuItem} ${activeMenu === item.id ? styles.menuItemActive : ''}`} onClick={() => setActiveMenu(item.id)}>
+              <button key={item.id} className={`${styles.menuItem} ${activeMenu === item.id ? styles.menuItemActive : ''}`} onClick={() => selectMenu(item.id)}>
                 <span>{item.icon}</span> {item.label}
               </button>
             ))}
@@ -327,17 +338,17 @@ export default function ClientDashboardPage() {
                 <div className={styles.statCard}>
                   <span className={styles.statIcon}>📋</span>
                   <div><strong className={styles.statNum}>{stats.activas || 0}</strong><span>Solicitudes Activas</span>
-                    <button className={styles.statLink} onClick={() => setActiveMenu('solicitudes')}>Ver todas →</button></div>
+                    <button className={styles.statLink} onClick={() => selectMenu('solicitudes')}>Ver todas →</button></div>
                 </div>
                 <div className={styles.statCard}>
                   <span className={styles.statIcon}>⏳</span>
                   <div><strong className={styles.statNum}>{stats.enProceso || 0}</strong><span>En Proceso</span>
-                    <button className={styles.statLink} onClick={() => setActiveMenu('solicitudes')}>Ver todas →</button></div>
+                    <button className={styles.statLink} onClick={() => selectMenu('solicitudes')}>Ver todas →</button></div>
                 </div>
                 <div className={styles.statCard}>
                   <span className={styles.statIcon}>✅</span>
                   <div><strong className={styles.statNum}>{stats.finalizadas || 0}</strong><span>Finalizadas</span>
-                    <button className={styles.statLink} onClick={() => setActiveMenu('historial')}>Ver historial →</button></div>
+                    <button className={styles.statLink} onClick={() => selectMenu('historial')}>Ver historial →</button></div>
                 </div>
                 <div className={styles.statCard}>
                   <span className={styles.statIcon}>⭐</span>

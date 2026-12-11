@@ -45,12 +45,13 @@ export default function MobileTabBar() {
   const isActive = (to) => {
     const [path, qs] = to.split('?');
     if (pathname !== path) return false;
-    // Rutas que comparten pathname se distinguen por su query (seccion).
+    const currentSec = new URLSearchParams(search).get('seccion');
+    const targetSec = new URLSearchParams(qs || '').get('seccion');
     if (path === '/trabajador/perfil') {
-      return (qs || '').includes('postulaciones') === search.includes('postulaciones');
+      return (targetSec === 'postulaciones') === (currentSec === 'postulaciones');
     }
     if (path === '/cliente/dashboard') {
-      return (qs || '').includes('favoritos') === search.includes('favoritos');
+      return (targetSec === 'favoritos') === (currentSec === 'favoritos');
     }
     return true;
   };
@@ -63,6 +64,7 @@ export default function MobileTabBar() {
         if (t.fab) {
           return (
             <button
+              type="button"
               key={t.label}
               className={styles.fabTab}
               aria-label={t.label}
@@ -77,6 +79,7 @@ export default function MobileTabBar() {
 
         return (
           <button
+            type="button"
             key={t.label}
             className={`${styles.tab} ${active ? styles.active : ''}`}
             aria-current={active ? 'page' : undefined}

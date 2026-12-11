@@ -41,9 +41,15 @@ function JobCard({ job, onApply, applied }) {
       </div>
       <div className={styles.jobRight}>
         <div className={styles.jobBudget}>
-          <span className={styles.budgetLabel}>Presupuesto estimado</span>
+          <span className={styles.budgetLabel}>Presupuesto</span>
           <span className={styles.budgetVal}>{budgetLabel(job)}</span>
-          <span className={styles.budgetSub}>Pago por el trabajo completo</span>
+          <span className={styles.budgetSub}>
+            {job.nivel_precio === 'whatsapp'
+              ? 'Acordar directo en WhatsApp'
+              : job.nivel_precio === 'cotizar'
+              ? 'Propón tu cotización'
+              : 'Presupuesto de referencia'}
+          </span>
         </div>
         <div className={styles.jobActions}>
           <Link to={`/trabajo/${job.id}`} className="btn btn-outline btn-sm">👁️ Ver detalle</Link>
@@ -80,8 +86,8 @@ function ApplyModal({ job, onClose, onSubmit }) {
         <p className={styles.modalJob}>{job.titulo}</p>
         <div className={styles.modalFields}>
           <div className="form-group">
-            <label className="form-label">Precio propuesto (MXN)</label>
-            <input className="form-control" type="number" placeholder="Ej. 1200"
+            <label className="form-label">Precio propuesto MXN (opcional)</label>
+            <input className="form-control" type="number" placeholder="Ej. 1200 (o vacío para cotizar)"
               value={precio} onChange={e => setPrecio(e.target.value)} />
           </div>
           <div className="form-group">
@@ -98,7 +104,7 @@ function ApplyModal({ job, onClose, onSubmit }) {
         </div>
         <div className={styles.modalBtns}>
           <button className="btn btn-ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn btn-primary" onClick={submit} disabled={loading || !precio || !mensaje}>
+          <button className="btn btn-primary" onClick={submit} disabled={loading || !mensaje.trim()}>
             {loading ? 'Enviando...' : 'Enviar propuesta'}
           </button>
         </div>

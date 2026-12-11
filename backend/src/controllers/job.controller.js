@@ -11,8 +11,8 @@ const getJobs = async (req, res) => {
   if (categoria) { params.push(categoria); conditions.push(`j.categoria = $${params.length}`); }
   if (colonia)   { params.push(colonia);   conditions.push(`j.colonia = $${params.length}`); }
   if (urgencia)  { params.push(urgencia);  conditions.push(`j.urgencia = $${params.length}`); }
-  if (precio_min){ params.push(precio_min);conditions.push(`j.presupuesto_max >= $${params.length}`); }
-  if (precio_max){ params.push(precio_max);conditions.push(`j.presupuesto_min <= $${params.length}`); }
+  if (precio_min){ params.push(precio_min); conditions.push(`(j.presupuesto_max IS NULL OR j.presupuesto_max >= $${params.length})`); }
+  if (precio_max){ params.push(precio_max); conditions.push(`(j.presupuesto_min IS NULL OR j.presupuesto_min <= $${params.length})`); }
 
   const where = conditions.join(' AND ');
 
@@ -108,6 +108,15 @@ const createJob = async (req, res) => {
   if (!titulo || !descripcion || !categoria) {
     return res.status(400).json({ error: 'Título, descripción y categoría son requeridos' });
   }
+  const validNiveles = ['economico', 'moderado', 'abierto', 'cotizar', 'whatsapp'];
+  const safeNivel = validNiveles.includes(nivel_precio) ? nivel_precio : 'cotizar';
+  const toNullableNum = (v) => {
+    if (v === '' || v === null || v === undefined) return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  const pMin = toNullableNum(presupuesto_min);
+  const pMax = toNullableNum(presupuesto_max);
   const cleanImages = Array.isArray(imagenes)
     ? imagenes.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u.trim())).slice(0, 5)
     : null;
@@ -117,7 +126,7 @@ const createJob = async (req, res) => {
       INSERT INTO jobs (cliente_id, titulo, descripcion, categoria, colonia, direccion_ref,
                         presupuesto_min, presupuesto_max, nivel_precio, urgencia, fecha_deseada, imagenes)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *
-    `, [req.user.id, titulo, descripcion, categoria, colonia, direccion_ref, presupuesto_min, presupuesto_max, nivel_precio, urgencia, fecha_deseada, cleanImages]);
+    `, [req.user.id, titulo, descripcion, categoria, colonia, direccion_ref, pMin, pMax, safeNivel, urgencia, fecha_deseada, cleanImages]);
 
     // Actualizar contador en perfil cliente
     await client.query('UPDATE client_profiles SET trabajos_publicados = trabajos_publicados + 1 WHERE user_id = $1', [req.user.id]);
@@ -130,6 +139,10 @@ const createJob = async (req, res) => {
 // POST /api/jobs/:id/apply — postularse (solo trabajadores)
 const applyToJob = async (req, res) => {
   const { precio, tiempo_est, mensaje } = req.body;
+  const safePrecio =
+    precio === '' || precio === null || precio === undefined || !Number.isFinite(Number(precio))
+      ? null
+      : Number(precio);
   const client = await pool.connect();
   try {
     const jobRes = await client.query('SELECT estado FROM jobs WHERE id = $1', [req.params.id]);
@@ -141,7 +154,7 @@ const applyToJob = async (req, res) => {
     const result = await client.query(`
       INSERT INTO applications (job_id, worker_id, precio, tiempo_est, mensaje)
       VALUES ($1, $2, $3, $4, $5) RETURNING *
-    `, [req.params.id, req.user.id, precio, tiempo_est, mensaje]);
+    `, [req.params.id, req.user.id, safePrecio, tiempo_est, mensaje]);
 
     await client.query('UPDATE jobs SET postulaciones = postulaciones + 1 WHERE id = $1', [req.params.id]);
     res.status(201).json(result.rows[0]);

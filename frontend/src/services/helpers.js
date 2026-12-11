@@ -20,6 +20,7 @@ export function telLink(telefono) {
 
 // Formatea un monto (que pg puede devolver como string) con separador de miles.
 export function money(value) {
+  if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
   return n.toLocaleString('es-MX');
@@ -27,9 +28,14 @@ export function money(value) {
 
 // Rango de presupuesto legible a partir de min/max/nivel_precio.
 export function budgetLabel(job) {
+  if (!job) return 'A cotizar';
+  if (job.nivel_precio === 'whatsapp') return 'Trato por WhatsApp';
   const min = money(job.presupuesto_min);
   const max = money(job.presupuesto_max);
-  if (min != null && max != null) return `$${min} – $${max}`;
+  if (min != null && max != null) return min === max ? `$${min} MXN` : `$${min} – $${max}`;
+  if (min != null) return `Desde $${min}`;
+  if (max != null) return `Hasta $${max}`;
+  if (job.nivel_precio === 'cotizar') return 'A cotizar';
   if (job.nivel_precio === 'economico') return 'Hasta $500';
   if (job.nivel_precio === 'moderado') return '$500 – $1,500';
   return 'Abierto a ofertas';

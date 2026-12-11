@@ -194,11 +194,13 @@ function buildJobDraft({
   categoria,
   descripcion,
   colonia,
-  nivel_precio = 'moderado',
+  nivel_precio = 'cotizar',
   urgencia = 'esta_semana',
   monto_estimado = '',
 } = {}) {
-  const safeNivel = ['economico', 'moderado', 'abierto'].includes(nivel_precio) ? nivel_precio : 'moderado';
+  const safeNivel = ['cotizar', 'whatsapp', 'economico', 'moderado', 'abierto'].includes(nivel_precio)
+    ? nivel_precio
+    : 'cotizar';
   const safeUrgencia = ['urgente', 'esta_semana', 'programada'].includes(urgencia) ? urgencia : 'esta_semana';
   return {
     titulo: String(titulo || 'Solicitud de servicio').slice(0, 180),
@@ -563,7 +565,7 @@ const handleChat = async (req, res) => {
           categoria: z.string().describe('Una de las categorías válidas de Mis Chambitas'),
           descripcion: z.string().describe('Descripción detallada del problema o trabajo requerido'),
           colonia: z.string().optional().describe('Colonia si el usuario la mencionó'),
-          nivel_precio: z.enum(['economico', 'moderado', 'abierto']).optional(),
+          nivel_precio: z.enum(['cotizar', 'whatsapp', 'economico', 'moderado', 'abierto']).optional(),
           urgencia: z.enum(['urgente', 'esta_semana', 'programada']).optional(),
           monto_estimado: z.string().optional().describe('Referencia opcional de presupuesto, ej. 500'),
         }),

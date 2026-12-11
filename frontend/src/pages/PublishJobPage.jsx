@@ -18,7 +18,7 @@ export default function PublishJobPage() {
   const [descripcion, setDescripcion] = useState(draft?.descripcion || '');
   const [colonia, setColonia]       = useState(draft?.colonia || '');
   const [direccion, setDireccion]   = useState('');
-  const [nivelPrecio, setNivelPrecio] = useState(draft?.nivel_precio || 'economico');
+  const [nivelPrecio, setNivelPrecio] = useState(draft?.nivel_precio || 'cotizar');
   const [montoEst, setMontoEst]     = useState(draft?.monto_estimado || '');
   const [urgencia, setUrgencia]     = useState(draft?.urgencia || 'programada');
   const [fecha, setFecha]           = useState('');
@@ -36,12 +36,19 @@ export default function PublishJobPage() {
   }, []);
 
   // Resumen rápido
+  const resumenPrecio = () => {
+    if (nivelPrecio === 'cotizar') return 'A cotizar';
+    if (nivelPrecio === 'whatsapp') return 'Trato por WhatsApp';
+    if (montoEst && montoEst.trim()) return montoEst.trim();
+    if (nivelPrecio === 'economico') return 'Hasta $500';
+    if (nivelPrecio === 'moderado') return '$500 – $1,500';
+    return 'Más de $1,500';
+  };
+
   const resumen = {
     oficio: categoria || '—',
     zona:   colonia   || '—',
-    precio: nivelPrecio === 'economico' ? 'Económico (Hasta $500)'
-          : nivelPrecio === 'moderado'  ? 'Moderado ($500-$1,500)'
-          : 'Abierto a ofertas',
+    precio: resumenPrecio(),
     fecha: fecha ? new Date(fecha+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}) : '—',
   };
 
@@ -54,20 +61,24 @@ export default function PublishJobPage() {
     setLoading(true);
     try {
       const presupuestos = {
-        economico: { min: 0, max: 500 },
+        cotizar:   { min: null, max: null },
+        whatsapp:  { min: null, max: null },
+        economico: { min: null, max: 500 },
         moderado:  { min: 500, max: 1500 },
         abierto:   { min: 1500, max: null },
       };
-      let { min, max } = presupuestos[nivelPrecio] || {};
-      const nums = String(montoEst || '').match(/\d+(?:[.,]\d+)?/g);
-      if (nums && nums.length > 0) {
-        const parsed = nums.map((n) => Number(n.replace(',', ''))).filter((n) => Number.isFinite(n) && n >= 0);
-        if (parsed.length === 1) {
-          min = parsed[0];
-          max = parsed[0];
-        } else if (parsed.length >= 2) {
-          min = Math.min(parsed[0], parsed[1]);
-          max = Math.max(parsed[0], parsed[1]);
+      let { min, max } = presupuestos[nivelPrecio] || { min: null, max: null };
+      if (!['cotizar', 'whatsapp'].includes(nivelPrecio)) {
+        const nums = String(montoEst || '').match(/\d+(?:[.,]\d+)?/g);
+        if (nums && nums.length > 0) {
+          const parsed = nums.map((n) => Number(n.replace(',', ''))).filter((n) => Number.isFinite(n) && n >= 0);
+          if (parsed.length === 1) {
+            min = parsed[0];
+            max = parsed[0];
+          } else if (parsed.length >= 2) {
+            min = Math.min(parsed[0], parsed[1]);
+            max = Math.max(parsed[0], parsed[1]);
+          }
         }
       }
       await api.post('/jobs', {
@@ -194,14 +205,16 @@ export default function PublishJobPage() {
               <span className={styles.sectionNum}>💰</span> 4. Presupuesto y tiempo
             </h2>
             <div className="form-group">
-              <label className="form-label">Presupuesto estimado</label>
+              <label className="form-label">¿Cómo prefieres manejar el precio? (opcional)</label>
               <div className={styles.priceBtns}>
                 {[
-                  { val:'economico', label:'$ Económico', sub:'Hasta $500' },
-                  { val:'moderado',  label:'$$ Moderado', sub:'$500 – $1,500' },
-                  { val:'abierto',   label:'$$$ Abierto a ofertas', sub:'Más de $1,500' },
+                  { val:'cotizar',   label:'💬 A cotizar',      sub:'El trabajador cotiza' },
+                  { val:'whatsapp',  label:'📲 Por WhatsApp',   sub:'Acordar trato directo' },
+                  { val:'economico', label:'$ Hasta $500',      sub:'Trabajo pequeño' },
+                  { val:'moderado',  label:'$$ $500 – $1,500',  sub:'Trabajo medio' },
+                  { val:'abierto',   label:'$$$ Más de $1,500', sub:'Obra o proyecto' },
                 ].map(p => (
-                  <button key={p.val}
+                  <button key={p.val} type="button"
                     className={`${styles.priceBtn} ${nivelPrecio===p.val?styles.priceBtnActive:''}`}
                     onClick={() => setNivelPrecio(p.val)}>
                     <strong>{p.label}</strong>
@@ -209,14 +222,22 @@ export default function PublishJobPage() {
                   </button>
                 ))}
               </div>
-              <div className={styles.inputWrap} style={{marginTop:'var(--space-3)'}}>
-                <span className={styles.icon}>💲</span>
-                <input className={`form-control ${styles.withIcon}`}
-                  placeholder="Monto estimado (opcional)"
-                  value={montoEst} onChange={e => setMontoEst(e.target.value)}
-                  type="text" />
-                <span className={styles.inputRight}>Ej. $500 – $800 MXN</span>
-              </div>
+              {['cotizar', 'whatsapp'].includes(nivelPrecio) ? (
+                <p className={styles.priceHint}>
+                  {nivelPrecio === 'whatsapp'
+                    ? '📲 Sin precio fijo: acuerda el costo directo con el trabajador por WhatsApp.'
+                    : '💬 Sin precio obligatorio: recibe cotizaciones de los trabajadores interesados.'}
+                </p>
+              ) : (
+                <div className={styles.inputWrap} style={{marginTop:'var(--space-3)'}}>
+                  <span className={styles.icon}>💲</span>
+                  <input className={`form-control ${styles.withIcon}`}
+                    placeholder="Monto aproximado (opcional)"
+                    value={montoEst} onChange={e => setMontoEst(e.target.value)}
+                    type="text" />
+                  <span className={styles.inputRight}>Ej. $500 – $800 MXN</span>
+                </div>
+              )}
             </div>
 
             <div className="form-group" style={{marginTop:'var(--space-5)'}}>
@@ -227,7 +248,7 @@ export default function PublishJobPage() {
                   { val:'esta_semana',label:'📅 Esta semana',  color: styles.urgYellow },
                   { val:'programada', label:'🗓️ Fecha programada', color: styles.urgGreen },
                 ].map(u => (
-                  <button key={u.val}
+                  <button key={u.val} type="button"
                     className={`${styles.urgBtn} ${urgencia===u.val?u.color:''}`}
                     onClick={() => setUrgencia(u.val)}>
                     {u.label}

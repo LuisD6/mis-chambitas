@@ -23,7 +23,7 @@ const getClientDashboard = async (req, res) => {
     pool.query("SELECT COUNT(*) FROM jobs WHERE cliente_id = $1 AND estado = 'en_proceso'", [req.user.id]),
     pool.query("SELECT COUNT(*) FROM jobs WHERE cliente_id = $1 AND estado = 'finalizada'", [req.user.id]),
     pool.query(`
-      SELECT j.id, j.titulo, j.estado, j.postulaciones, j.presupuesto_min, j.presupuesto_max, j.colonia, j.created_at
+      SELECT j.id, j.titulo, j.estado, j.postulaciones, j.presupuesto_min, j.presupuesto_max, j.nivel_precio, j.colonia, j.created_at
       FROM jobs j WHERE j.cliente_id = $1 ORDER BY j.created_at DESC LIMIT 10
     `, [req.user.id]),
     pool.query(`

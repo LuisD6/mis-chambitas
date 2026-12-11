@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   direccion_ref   VARCHAR(300),
   presupuesto_min NUMERIC(10,2),
   presupuesto_max NUMERIC(10,2),
-  nivel_precio    VARCHAR(30) CHECK (nivel_precio IN ('economico','moderado','abierto')),
+  nivel_precio    VARCHAR(30) CHECK (nivel_precio IS NULL OR nivel_precio IN ('economico','moderado','abierto','cotizar','whatsapp')),
   urgencia        VARCHAR(30) CHECK (urgencia IN ('urgente','esta_semana','programada')),
   fecha_deseada   DATE,
   estado          VARCHAR(30) DEFAULT 'activa'
@@ -178,6 +178,10 @@ CREATE INDEX IF NOT EXISTS idx_reviews_receptor ON reviews(receptor_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_job_autor ON reviews(job_id, autor_id);
 CREATE INDEX IF NOT EXISTS idx_verifications_estado ON identity_verifications(estado);
 CREATE INDEX IF NOT EXISTS idx_reports_estado ON user_reports(estado);
+
+ALTER TABLE jobs DROP CONSTRAINT IF EXISTS jobs_nivel_precio_check;
+ALTER TABLE jobs ADD CONSTRAINT jobs_nivel_precio_check
+  CHECK (nivel_precio IS NULL OR nivel_precio IN ('economico','moderado','abierto','cotizar','whatsapp'));
 `;
 
 async function runMigrations({ closePool = false } = {}) {

@@ -65,10 +65,10 @@
   padding: var(--space-2) var(--space-3); margin-top: var(--space-2);
 }
 
-.priceBtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+.priceBtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: var(--space-3); }
 .priceBtn {
-  display: flex; flex-direction: column; align-items: center;
-  padding: var(--space-4); border: 2px solid var(--border-color);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: var(--space-3) var(--space-3); border: 2px solid var(--border-color);
   border-radius: var(--border-radius-lg); cursor: pointer;
   background: #fff; transition: all 0.15s; gap: var(--space-1);
 }
@@ -80,6 +80,15 @@
   color: var(--color-success);
 }
 .priceBtnActive span { color: var(--color-success); }
+.priceHint {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: #EEF2FF;
+  color: var(--color-primary);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
 
 .urgencyBtns { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .urgBtn {
@@ -110,7 +119,7 @@
 
 @media (max-width: 600px) {
   .fields { grid-template-columns: 1fr; }
-  .priceBtns { grid-template-columns: 1fr; }
+  .priceBtns { grid-template-columns: repeat(2, 1fr); }
   .summaryGrid { grid-template-columns: repeat(2, 1fr); }
   .content { padding: var(--space-4); }
   .urgencyBtns { flex-wrap: wrap; }

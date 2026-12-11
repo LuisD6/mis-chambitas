@@ -51,12 +51,23 @@ function Toast({ msg, type, onDone }) {
 export default function WorkerMyProfilePage() {
   const { user, token, logout } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const seccionParam = searchParams.get('seccion') || 'perfil';
   const [categorias, setCategorias] = useState(CATEGORIAS_DEFAULT);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeMenu, setActiveMenu] = useState(searchParams.get('seccion') || 'perfil');
+  const [activeMenu, setActiveMenu] = useState(seccionParam);
+
+  useEffect(() => {
+    setActiveMenu(seccionParam);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [seccionParam]);
+
+  const selectMenu = (id) => {
+    setActiveMenu(id);
+    setSearchParams(id === 'perfil' ? {} : { seccion: id }, { replace: true });
+  };
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
   const [formPersonal, setFormPersonal] = useState({});
@@ -271,7 +282,7 @@ export default function WorkerMyProfilePage() {
               <button
                 key={item.id}
                 className={`${styles.menuItem} ${activeMenu === item.id ? styles.menuItemActive : ''}`}
-                onClick={() => setActiveMenu(item.id)}
+                onClick={() => selectMenu(item.id)}
               >
                 <span>{item.icon}</span> {item.label}
               </button>
@@ -695,7 +706,7 @@ export default function WorkerMyProfilePage() {
                       <div className={styles.solicInfo}>
                         <strong>{s.titulo}</strong>
                         <span>{s.cliente_nombre}</span>
-                        <small>📍 {s.colonia} · 💰 ${s.presupuesto_min}–${s.presupuesto_max} MXN</small>
+                        <small>📍 {s.colonia} · 💰 {budgetLabel(s)}</small>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', alignItems: 'flex-end' }}>
                         <span className="badge badge-success">Activa</span>

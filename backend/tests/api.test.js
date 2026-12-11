@@ -192,6 +192,47 @@ test('Ciclo completo del marketplace: publicar -> postular -> aceptar -> finaliz
   const updWorker = await apiReq('PUT', '/api/workers/me/profile', { radio_km: 25 }, wToken);
   assert.equal(updWorker.status, 200);
   assert.equal(updWorker.data.perfil.id, workerId);
+
+  // 7. Publicación sin precio obligatorio ('cotizar' y 'whatsapp') + filtro de búsqueda
+  const cotJob = await apiReq('POST', '/api/jobs', {
+    titulo: `Cotizar E2E ${Date.now()}`,
+    descripcion: 'Cotizar instalación sin monto fijo.',
+    categoria: 'Plomería',
+    colonia: 'Centro',
+    presupuesto_min: null,
+    presupuesto_max: null,
+    nivel_precio: 'cotizar',
+    urgencia: 'esta_semana',
+  }, cToken);
+  assert.equal(cotJob.status, 201);
+  assert.equal(cotJob.data.nivel_precio, 'cotizar');
+  assert.equal(cotJob.data.presupuesto_min, null);
+
+  const waJob = await apiReq('POST', '/api/jobs', {
+    titulo: `WhatsApp E2E ${Date.now()}`,
+    descripcion: 'Acordar trato directo por WhatsApp.',
+    categoria: 'Electricidad',
+    colonia: 'San Francisco',
+    presupuesto_min: null,
+    presupuesto_max: null,
+    nivel_precio: 'whatsapp',
+    urgencia: 'urgente',
+  }, cToken);
+  assert.equal(waJob.status, 201);
+  assert.equal(waJob.data.nivel_precio, 'whatsapp');
+
+  const jobsList = await apiReq('GET', '/api/jobs?precio_min=200&precio_max=5000&limit=50');
+  assert.equal(jobsList.status, 200);
+  assert.ok(jobsList.data.jobs.some((j) => j.id === cotJob.data.id));
+  assert.ok(jobsList.data.jobs.some((j) => j.id === waJob.data.id));
+
+  const appNoPrice = await apiReq('POST', `/api/jobs/${waJob.data.id}/apply`, {
+    precio: '',
+    tiempo_est: 'Hoy mismo',
+    mensaje: 'Te envío cotización por WhatsApp después de revisar.',
+  }, wToken);
+  assert.equal(appNoPrice.status, 201);
+  assert.equal(appNoPrice.data.precio, null);
 });
 
 test('Módulo Admin, Verificaciones, Reportes y Categorías', async () => {
