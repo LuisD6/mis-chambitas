@@ -1,6 +1,7 @@
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const pool = require('./db');
+const { ensureExtraReviews } = require('./seedExtraReviews');
 
 async function runSeed({ closePool = false } = {}) {
   const client = await pool.connect();
@@ -1339,9 +1340,12 @@ async function runSeed({ closePool = false } = {}) {
     throw err;
   } finally {
     client.release();
-    if (closePool) {
-      await pool.end();
-    }
+  }
+
+  await ensureExtraReviews({ closePool: false });
+
+  if (closePool) {
+    await pool.end();
   }
 }
 

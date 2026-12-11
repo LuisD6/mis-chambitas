@@ -91,6 +91,7 @@ if (require.main === module) {
   const pool = require('./config/db');
   const { runMigrations } = require('./config/migrate');
   const { runSeed } = require('./config/seed');
+  const { ensureExtraReviews } = require('./config/seedExtraReviews');
 
   async function startServer() {
     try {
@@ -107,7 +108,8 @@ if (require.main === module) {
         if (rows.length === 0) {
           await runSeed();
         } else {
-          console.log('ℹ️ AUTO_SEED_ON_BOOT: datos ya presentes, omitiendo seed.');
+          console.log('ℹ️ AUTO_SEED_ON_BOOT: datos base ya presentes, omitiendo seed destructivo.');
+          await ensureExtraReviews();
         }
       } catch (err) {
         console.error('⚠️ Error ejecutando AUTO_SEED_ON_BOOT:', err.message);

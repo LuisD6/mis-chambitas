@@ -30,7 +30,7 @@ const getWorkerProfile = async (req, res) => {
       LEFT JOIN client_profiles cp ON u.id = cp.user_id
       LEFT JOIN worker_profiles wp ON u.id = wp.user_id
       WHERE r.receptor_id = $1
-      ORDER BY r.created_at DESC LIMIT 4
+      ORDER BY r.created_at DESC LIMIT 12
     `, [id]),
   ]);
 
@@ -66,7 +66,7 @@ const getMyProfile = async (req, res) => {
       FROM reviews r
       JOIN users u ON r.autor_id = u.id
       WHERE r.receptor_id = $1
-      ORDER BY r.created_at DESC LIMIT 5
+      ORDER BY r.created_at DESC LIMIT 15
     `, [req.user.id]),
   ]);
 

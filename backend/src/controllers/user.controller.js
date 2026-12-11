@@ -92,7 +92,7 @@ const getClientProfile = async (req, res) => {
       FROM reviews r
       JOIN users u ON r.autor_id = u.id
       LEFT JOIN worker_profiles wp ON u.id = wp.user_id
-      WHERE r.receptor_id = $1 ORDER BY r.created_at DESC LIMIT 4
+      WHERE r.receptor_id = $1 ORDER BY r.created_at DESC LIMIT 12
     `, [id]);
 
     res.json({ ...result.rows[0], resenas: resenas.rows });
